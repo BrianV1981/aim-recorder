@@ -30,6 +30,8 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -66,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aim.recorder.capture.RecordingSourceType
+import com.aim.recorder.security.VaultFilterPolicy
 import com.aim.recorder.storage.BookmarkPhotoHelper
 import com.aim.recorder.storage.RecordedEntry
 import com.aim.recorder.storage.RecordingBookmark
@@ -89,6 +92,9 @@ import java.util.Locale
 fun RecordingsFeedScreen(
     storagePath: String,
     recordings: List<RecordedEntry>,
+    vaultUnlocked: Boolean = false,
+    onRequestUnlockVault: () -> Unit = {},
+    onLockVault: () -> Unit = {},
     onRefresh: () -> Unit
 ) {
     val tokens = LocalAimTokens.current
@@ -96,6 +102,7 @@ fun RecordingsFeedScreen(
     val pulseGlobal = LocalMatrixScramblePulse.current
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf<RecordingSourceType?>(null) }
+    var showVaultOnly by remember { mutableStateOf(false) }
     var expandedPath by remember { mutableStateOf<String?>(null) }
 
     var playingPath by remember { mutableStateOf<String?>(null) }
@@ -176,8 +183,14 @@ fun RecordingsFeedScreen(
         onDispose { stopPlayback() }
     }
 
-    val filtered = remember(recordings, searchQuery, selectedFilter) {
-        RecordingStorageManager.filterAndSearch(recordings, searchQuery, selectedFilter)
+    val vaultCount = remember(recordings) { VaultFilterPolicy.countVaultEntries(recordings) }
+    val filtered = remember(recordings, searchQuery, selectedFilter, vaultUnlocked, showVaultOnly) {
+        val visible = VaultFilterPolicy.filterVisibleEntries(
+            entries = recordings,
+            vaultUnlocked = vaultUnlocked,
+            showVaultOnly = vaultUnlocked && showVaultOnly
+        )
+        RecordingStorageManager.filterAndSearch(visible, searchQuery, selectedFilter)
     }
 
     val storageManager = remember(storagePath) { RecordingStorageManager(File(storagePath)) }
@@ -511,6 +524,37 @@ fun RecordingsFeedScreen(
                         shape = RoundedCornerShape(999.dp),
                         onClick = { selectedFilter = RecordingSourceType.VOICE_MEMO }
                     )
+                    if (vaultCount > 0 || vaultUnlocked) {
+                        AimMatrixChip(
+                            label = if (vaultUnlocked) {
+                                if (showVaultOnly) "Vault ($vaultCount)" else "Vault Open ($vaultCount)"
+                            } else {
+                                "Unlock Vault ($vaultCount)"
+                            },
+                            selected = vaultUnlocked && showVaultOnly,
+                            accentColor = tokens.statusWarning,
+                            shape = RoundedCornerShape(999.dp),
+                            onClick = {
+                                if (!vaultUnlocked) {
+                                    onRequestUnlockVault()
+                                } else {
+                                    showVaultOnly = !showVaultOnly
+                                }
+                            }
+                        )
+                        if (vaultUnlocked) {
+                            AimMatrixChip(
+                                label = "Re-Lock",
+                                selected = false,
+                                accentColor = tokens.statusError,
+                                shape = RoundedCornerShape(999.dp),
+                                onClick = {
+                                    showVaultOnly = false
+                                    onLockVault()
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -572,11 +616,13 @@ fun RecordingsFeedScreen(
                         val dur = meta?.let { formatMs(it.durationMs) } ?: "--:--"
                         val kb = (entry.sizeBytes / 1024L).coerceAtLeast(1L)
                         val marks = meta?.bookmarks?.size ?: 0
+                        val vaultTag = if (meta?.vaultLocked == true) " · VAULT" else ""
+                        val sealTag = meta?.provenance?.let { " · #${it.chainSeq}" }.orEmpty()
                         Text(
-                            text = "${meta?.sourceType?.uppercase(Locale.US) ?: "AUDIO"} · $dur · ${kb} KB · $marks marks",
+                            text = "${meta?.sourceType?.uppercase(Locale.US) ?: "AUDIO"} · $dur · ${kb} KB · $marks marks$sealTag$vaultTag",
                             fontFamily = JetBrainsMonoFamily,
                             fontSize = 10.sp,
-                            color = tokens.textMuted
+                            color = if (meta?.vaultLocked == true) tokens.statusWarning else tokens.textMuted
                         )
                     }
                     IconButton(
@@ -663,6 +709,18 @@ fun RecordingsFeedScreen(
                                             pendingPhotoCaptureFile = pending.file
                                             takeFeedPhotoLauncher.launch(pending.contentUri)
                                         }
+                                    }
+                                )
+                                AimMatrixOutlinedButton(
+                                    text = if (meta.vaultLocked) "Unvault" else "Vault",
+                                    icon = if (meta.vaultLocked) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
+                                    iconSize = 14.dp,
+                                    textColor = if (meta.vaultLocked) tokens.statusWarning else tokens.textSecondary,
+                                    fontSize = 11.sp,
+                                    shape = RoundedCornerShape(8.dp),
+                                    onClick = {
+                                        storageManager.setVaultLocked(entry, !meta.vaultLocked)
+                                        onRefresh()
                                     }
                                 )
                             }

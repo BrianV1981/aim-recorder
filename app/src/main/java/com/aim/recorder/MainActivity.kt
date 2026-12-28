@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
@@ -59,10 +60,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aim.recorder.capture.AimCallListenerService
 import com.aim.recorder.capture.CaptureStatus
 import com.aim.recorder.capture.RecordingStateBus
+import com.aim.recorder.security.BiometricVaultController
 import com.aim.recorder.storage.RecordedEntry
 import com.aim.recorder.storage.RecorderAppConfig
 import com.aim.recorder.storage.RecordingSettingsStore
 import com.aim.recorder.storage.RecordingStorageManager
+import com.aim.recorder.ui.components.AimGlassCard
+import com.aim.recorder.ui.components.AimMatrixButton
 import com.aim.recorder.ui.components.AimMonospacePill
 import com.aim.recorder.ui.screens.CalibrationWizardScreen
 import com.aim.recorder.ui.screens.HandsetReadinessState
@@ -169,10 +173,49 @@ private fun AimRecorderAppShell(
     var refreshTick by remember { mutableIntStateOf(0) }
     var globalScrambleTick by remember { mutableIntStateOf(0) }
     var tabPressTick by remember { mutableIntStateOf(0) }
+    var appUnlocked by remember { mutableStateOf(!appConfig.appBiometricLockEnabled) }
+    var vaultUnlocked by remember { mutableStateOf(false) }
+    var lockError by remember { mutableStateOf<String?>(null) }
     var readiness by remember {
         mutableStateOf(inspectHandsetReadiness(context, telemetry.isAccessibilityServiceConnected))
     }
     var recordings by remember { mutableStateOf<List<RecordedEntry>>(emptyList()) }
+
+    val hostActivity = context as? FragmentActivity
+    val requestBiometricUnlock: (String, String, () -> Unit) -> Unit = { title, subtitle, onOk ->
+        if (hostActivity != null && BiometricVaultController.canAuthenticate(hostActivity)) {
+            BiometricVaultController.authenticate(
+                activity = hostActivity,
+                title = title,
+                subtitle = subtitle,
+                onSuccess = {
+                    lockError = null
+                    onOk()
+                },
+                onError = { msg -> lockError = msg }
+            )
+        } else {
+            // If handset has no screen lock configured, never trap the user out.
+            lockError = null
+            onOk()
+        }
+    }
+
+    LaunchedEffect(appConfig.appBiometricLockEnabled) {
+        if (!appConfig.appBiometricLockEnabled) {
+            appUnlocked = true
+        }
+    }
+
+    LaunchedEffect(appUnlocked, appConfig.appBiometricLockEnabled) {
+        if (appConfig.appBiometricLockEnabled && !appUnlocked) {
+            requestBiometricUnlock(
+                "Unlock A.I.M. Recorder",
+                "Authenticate with biometrics or device screen lock",
+                { appUnlocked = true }
+            )
+        }
+    }
 
     LaunchedEffect(refreshTick, telemetry.status, telemetry.lastCompletedSummary, telemetry.isAccessibilityServiceConnected) {
         readiness = inspectHandsetReadiness(context, telemetry.isAccessibilityServiceConnected)
@@ -214,7 +257,64 @@ private fun AimRecorderAppShell(
         LocalMatrixScrambleTick provides globalScrambleTick
     ) {
         AimMatrixBackground {
-            Scaffold(
+            if (appConfig.appBiometricLockEnabled && !appUnlocked) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .safeDrawingPadding()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AimGlassCard(highlighted = true) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Lock,
+                                contentDescription = null,
+                                tint = tokens.accent,
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Text(
+                                text = "A.I.M. Privacy Vault Locked",
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                color = tokens.textPrimary
+                            )
+                            Text(
+                                text = "Local biometric or device credential required to access recordings.",
+                                fontFamily = InterFontFamily,
+                                fontSize = 12.sp,
+                                color = tokens.textSecondary
+                            )
+                            lockError?.let { err ->
+                                Text(
+                                    text = err,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 11.sp,
+                                    color = tokens.statusError
+                                )
+                            }
+                            AimMatrixButton(
+                                text = "Unlock with Biometrics",
+                                icon = Icons.Outlined.Lock,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    requestBiometricUnlock(
+                                        "Unlock A.I.M. Recorder",
+                                        "Authenticate with biometrics or device screen lock",
+                                        { appUnlocked = true }
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            } else {
+                Scaffold(
                 modifier = Modifier
                     .fillMaxSize()
                     .safeDrawingPadding(),
@@ -251,7 +351,7 @@ private fun AimRecorderAppShell(
                         }
                         AimMonospacePill(
                             text = when (telemetry.status) {
-                                CaptureStatus.IDLE -> "v0.5.0"
+                                CaptureStatus.IDLE -> "v0.6.0"
                                 CaptureStatus.PRE_ROLL_ARMED -> "PRE-ROLL"
                                 CaptureStatus.RECORDING, CaptureStatus.PAUSED -> telemetry.status.name
                             },
@@ -323,6 +423,15 @@ private fun AimRecorderAppShell(
                         RecorderTab.FEED -> RecordingsFeedScreen(
                             storagePath = readiness.storagePathLabel,
                             recordings = recordings,
+                            vaultUnlocked = vaultUnlocked,
+                            onRequestUnlockVault = {
+                                requestBiometricUnlock(
+                                    "Unlock Private Vault",
+                                    "Reveal vault-protected recordings",
+                                    { vaultUnlocked = true }
+                                )
+                            },
+                            onLockVault = { vaultUnlocked = false },
                             onRefresh = { refreshTick++ }
                         )
 
@@ -346,11 +455,13 @@ private fun AimRecorderAppShell(
                         )
 
                         RecorderTab.SETTINGS -> SettingsScreen(
+                            storagePath = readiness.storagePathLabel,
                             appConfig = appConfig,
                             onConfigChanged = onConfigChanged
                         )
                     }
                 }
+            }
             }
         }
     }

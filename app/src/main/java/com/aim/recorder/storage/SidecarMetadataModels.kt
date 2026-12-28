@@ -87,6 +87,17 @@ data class RecordingLocation(
 }
 
 @Serializable
+data class ProvenanceSeal(
+    @SerialName("chain_seq") val chainSeq: Long,
+    @SerialName("prev_sha256") val prevSha256: String,
+    @SerialName("chain_hash") val chainHash: String
+) {
+    init {
+        require(chainSeq >= 1L) { "chainSeq must be >= 1, was $chainSeq" }
+    }
+}
+
+@Serializable
 data class RecordingBookmark(
     @SerialName("offset_ms") val offsetMs: Long,
     @SerialName("label") val label: String,
@@ -124,6 +135,8 @@ data class SidecarMetadataV2(
     @SerialName("dsp_agc_db") val dspAgcDb: Int = 14,
     @SerialName("sha256") val sha256: String,
     @SerialName("location") val location: RecordingLocation? = null,
+    @SerialName("vault_locked") val vaultLocked: Boolean = false,
+    @SerialName("provenance") val provenance: ProvenanceSeal? = null,
     @SerialName("bookmarks") val bookmarks: List<RecordingBookmark> = emptyList(),
     @SerialName("notes") val notes: String = "",
     // Optional TalkerACR-compatible aliases for zero-friction cross-parser interoperability
@@ -160,7 +173,7 @@ data class SidecarMetadataV2(
         const val SCHEMA_VERSION_V2 = "2.0"
         const val SCHEMA_VERSION_V2_1 = "2.1"
         const val RECORDER_ID = "aim-recorder"
-        const val RECORDER_VERSION = "0.5.0"
+        const val RECORDER_VERSION = "0.6.0"
         private val SHA256_HEX_REGEX = Regex("^[0-9a-f]{64}$")
     }
 }

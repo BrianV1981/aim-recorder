@@ -32,12 +32,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aim.recorder.calibration.AudioSourceCandidate
@@ -48,14 +50,18 @@ import com.aim.recorder.capture.ShakeSensitivity
 import com.aim.recorder.codec.OpusOggEncoder
 import com.aim.recorder.dsp.PreRollRingBuffer
 import com.aim.recorder.dsp.SilenceSkipVadConfig
+import com.aim.recorder.security.ChainVerificationReport
+import com.aim.recorder.security.ProvenanceChainLedger
+import com.aim.recorder.security.SyncDestinationType
 import com.aim.recorder.storage.AudioCodecProfile
 import com.aim.recorder.storage.InputDevicePreference
 import com.aim.recorder.storage.RecorderAppConfig
+import com.aim.recorder.storage.RecordingStorageManager
 import com.aim.recorder.storage.SidecarStorageContract
-import java.util.Locale
 import com.aim.recorder.ui.components.AimCoffeeSupportCard
 import com.aim.recorder.ui.components.AimGlassCard
 import com.aim.recorder.ui.components.AimInfoBubble
+import com.aim.recorder.ui.components.AimMatrixButton
 import com.aim.recorder.ui.components.AimMatrixChip
 import com.aim.recorder.ui.components.AimMonospacePill
 import com.aim.recorder.ui.components.AimSectionLabel
@@ -68,17 +74,23 @@ import com.aim.recorder.ui.theme.InterFontFamily
 import com.aim.recorder.ui.theme.JetBrainsMonoFamily
 import com.aim.recorder.ui.theme.LocalAimTokens
 import com.aim.recorder.ui.theme.LocalMatrixScramblePulse
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
+    storagePath: String,
     appConfig: RecorderAppConfig,
     onConfigChanged: (RecorderAppConfig) -> Unit
 ) {
     val tokens = LocalAimTokens.current
     val pulseGlobal = LocalMatrixScramblePulse.current
-    val tabs = remember { listOf("Capture", "DSP", "Rules", "Guide") }
+    val tabs = remember { listOf("Capture", "DSP", "Vault", "Guide") }
     var selectedTab by remember { mutableIntStateOf(0) }
     var subTabPressTick by remember { mutableIntStateOf(0) }
 
@@ -135,7 +147,7 @@ fun SettingsScreen(
             when (selectedTab) {
                 0 -> CaptureSettingsTab(appConfig, onConfigChanged)
                 1 -> DspSettingsTab(appConfig, onConfigChanged)
-                2 -> RulesSettingsTab(appConfig, onConfigChanged)
+                2 -> VaultAndRulesSettingsTab(storagePath, appConfig, onConfigChanged)
                 else -> GuideAndThemeTab(appConfig, onConfigChanged)
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -550,16 +562,198 @@ private fun DspSettingsTab(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RulesSettingsTab(
+private fun VaultAndRulesSettingsTab(
+    storagePath: String,
     appConfig: RecorderAppConfig,
     onConfigChanged: (RecorderAppConfig) -> Unit
 ) {
     val tokens = LocalAimTokens.current
+    val scope = rememberCoroutineScope()
     var allowDraft by remember(appConfig.allowlistNumbers) {
         mutableStateOf(appConfig.allowlistNumbers.joinToString(", "))
     }
     var blockDraft by remember(appConfig.blocklistNumbers) {
         mutableStateOf(appConfig.blocklistNumbers.joinToString(", "))
+    }
+    var verifyingChain by remember { mutableStateOf(false) }
+    var chainReport by remember { mutableStateOf<ChainVerificationReport?>(null) }
+
+    AimGlassCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AimSectionLabel(text = "Zero-Trust Privacy Vault")
+            AimInfoBubble(
+                title = "Local Biometric & Private Vault",
+                body = "App Biometric Lock gates launch behind local Android BiometricPrompt / screen lock (zero Play Services). Per-recording Private Vault tags hide sensitive items in Feed until unlocked and suppress external sync broadcasts unless explicitly opted in."
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        SettingSwitchRow(
+            title = "Require Biometric / PIN to Open App",
+            subtitle = "Zero Play Services local Android BiometricPrompt gate",
+            checked = appConfig.appBiometricLockEnabled,
+            onCheckedChange = { onConfigChanged(appConfig.copy(appBiometricLockEnabled = it)) }
+        )
+        SettingSwitchRow(
+            title = "Allow External Sync of Vault Recordings",
+            subtitle = "Keep OFF so Private Vault recordings remain strictly on-device",
+            checked = appConfig.syncVaultRecordings,
+            onCheckedChange = { onConfigChanged(appConfig.copy(syncVaultRecordings = it)) }
+        )
+    }
+
+    AimGlassCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AimSectionLabel(text = "Cryptographic Provenance Chain")
+            AimInfoBubble(
+                title = "Tamper-Evident SHA-256 Hash Chain",
+                body = "Each recording's audio SHA-256, UTC timestamp, duration, and sequence number are cryptographically linked to the previous recording's chain hash inside .props JSON. Tap Verify to audit every audio file on disk against its chain seal."
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        SettingSwitchRow(
+            title = "Seal New Recordings in Hash Chain",
+            subtitle = "Writes prev_sha256 + chain_hash provenance seals into .props JSON",
+            checked = appConfig.provenanceChainEnabled,
+            onCheckedChange = { onConfigChanged(appConfig.copy(provenanceChainEnabled = it)) }
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        AimMatrixButton(
+            text = if (verifyingChain) "Verifying Chain..." else "Verify Provenance Chain",
+            enabled = !verifyingChain,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                verifyingChain = true
+                scope.launch {
+                    val report = withContext(Dispatchers.IO) {
+                        val entries = RecordingStorageManager(File(storagePath)).listRecordings(limit = 5_000)
+                        ProvenanceChainLedger.verifyChain(entries, verifyAudioFileBytes = true)
+                    }
+                    chainReport = report
+                    verifyingChain = false
+                }
+            }
+        )
+        chainReport?.let { rep ->
+            Spacer(modifier = Modifier.height(8.dp))
+            val statusText = if (rep.isIntact) {
+                "INTACT · ${rep.validCount}/${rep.sealedCount} sealed verified (${rep.unsealedCount} pre-v0.6)"
+            } else {
+                "ALERT · ${rep.tamperedAudioFiles.size} tampered audio · ${rep.brokenChainLinks.size} broken links"
+            }
+            AimMonospacePill(
+                text = statusText,
+                accentColor = if (rep.isIntact) tokens.statusOnline else tokens.statusError
+            )
+        }
+    }
+
+    AimGlassCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AimSectionLabel(text = "Standalone Cloud Sync (Optional)")
+            AimInfoBubble(
+                title = "Zero-Lock-In WebDAV / S3 + AES-256-GCM",
+                body = "Optional direct export for standalone users running aim-recorder without aim-mobile-backup. Supports WebDAV (Nextcloud/Synology) and S3-Compatible (Cloudflare R2, MinIO, Backblaze B2, AWS) with optional client-side AES-256-GCM encryption (.aimenc)."
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SyncDestinationType.entries.forEach { dest ->
+                AimMatrixChip(
+                    label = dest.label,
+                    selected = appConfig.resolvedStandaloneSyncType() == dest,
+                    onClick = { onConfigChanged(appConfig.copy(standaloneSyncType = dest.key)) }
+                )
+            }
+        }
+
+        val syncType = appConfig.resolvedStandaloneSyncType()
+        if (syncType != SyncDestinationType.NONE) {
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = appConfig.standaloneSyncUrl,
+                onValueChange = { onConfigChanged(appConfig.copy(standaloneSyncUrl = it)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = {
+                    Text(if (syncType == SyncDestinationType.WEBDAV) "WebDAV Base URL (https://...)" else "S3 Endpoint URL (https://...)")
+                }
+            )
+            if (syncType == SyncDestinationType.S3_COMPATIBLE) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = appConfig.standaloneSyncBucket,
+                        onValueChange = { onConfigChanged(appConfig.copy(standaloneSyncBucket = it)) },
+                        modifier = Modifier.weight(1.3f),
+                        singleLine = true,
+                        label = { Text("Bucket") }
+                    )
+                    OutlinedTextField(
+                        value = appConfig.standaloneSyncRegion,
+                        onValueChange = { onConfigChanged(appConfig.copy(standaloneSyncRegion = it)) },
+                        modifier = Modifier.weight(0.9f),
+                        singleLine = true,
+                        label = { Text("Region") }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = appConfig.standaloneSyncUsername,
+                onValueChange = { onConfigChanged(appConfig.copy(standaloneSyncUsername = it)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = {
+                    Text(if (syncType == SyncDestinationType.WEBDAV) "Username" else "Access Key ID")
+                }
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = appConfig.standaloneSyncSecret,
+                onValueChange = { onConfigChanged(appConfig.copy(standaloneSyncSecret = it)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                label = {
+                    Text(if (syncType == SyncDestinationType.WEBDAV) "Password / App Token" else "Secret Access Key")
+                }
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            SettingSwitchRow(
+                title = "Client-Side AES-256-GCM Encryption (.aimenc)",
+                subtitle = "Encrypts audio & sidecars locally before upload (PBKDF2 120k)",
+                checked = appConfig.standaloneSyncEncryptEnabled,
+                onCheckedChange = { onConfigChanged(appConfig.copy(standaloneSyncEncryptEnabled = it)) }
+            )
+            if (appConfig.standaloneSyncEncryptEnabled) {
+                OutlinedTextField(
+                    value = appConfig.standaloneSyncPassphrase,
+                    onValueChange = { onConfigChanged(appConfig.copy(standaloneSyncPassphrase = it)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    label = { Text("Zero-Trust Encryption Passphrase") }
+                )
+            }
+        }
     }
 
     AimGlassCard {
@@ -654,7 +848,7 @@ private fun GuideAndThemeTab(
     }
 
     AimCoffeeSupportCard(
-        appTitleAndVersion = "A.I.M. RECORDER · v0.5.0 · MIT",
+        appTitleAndVersion = "A.I.M. RECORDER · v0.6.0 · MIT",
         description = "Built in the open for sovereign personal infrastructure. Free forever with zero subscriptions — buy Brian a coffee to fuel the A.I.M. Ecosystem.",
         onOpenCoffee = { openUrl("https://buymeacoffee.com/brianv1981") },
         onOpenGithub = { openUrl("https://github.com/BrianV1981/aim-recorder") },
@@ -682,8 +876,8 @@ private fun GuideAndThemeTab(
             body = "Opt into one-shot GPS geotagging (Schema v2.1) and snap timestamped job-site evidence photos in Studio or Feed (.props/media/*.jpg). Enable Silence Skipping VAD in DSP for long lectures, route USB-C/Bluetooth mics for Field Memos, and choose AAC-LC 48k (default), Opus 24k (.ogg), or lossless FLAC (.flac)."
         )
         GuideBlock(
-            title = "5. Home Widgets, Automation & Ecosystem Sync",
-            body = "Use 1×1 / 4×1 themed widgets or Public Automation Intents (Tasker, MacroDroid, Android Auto). Finalized recordings + Schema v2.1 .props JSON & evidence photos land in Documents/AIMRecorder/All and notify aim-mobile-backup for instant sync into aim-calendar."
+            title = "5. Zero-Trust Privacy Vault & Provenance Chain",
+            body = "Enable Biometric App Lock or mark individual recordings as Vault-protected in Feed (hidden until unlocked, excluded from external sync by default). New recordings are cryptographically linked in a SHA-256 hash chain verifiable anytime in Settings → Vault, with optional encrypted WebDAV/S3 standalone export."
         )
     }
 }

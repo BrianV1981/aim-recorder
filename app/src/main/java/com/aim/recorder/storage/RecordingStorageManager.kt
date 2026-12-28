@@ -6,6 +6,7 @@ import com.aim.recorder.capture.RecordingRulesConfig
 import com.aim.recorder.capture.RecordingRulesEngine
 import com.aim.recorder.capture.RecordingSourceType
 import com.aim.recorder.codec.EncodedAudioResult
+import com.aim.recorder.security.ProvenanceChainLedger
 import java.io.File
 import java.util.Locale
 
@@ -24,6 +25,8 @@ data class RecordingFinalizationRequest(
     val audioSourceUsed: String,
     val dspAgcDb: Int,
     val location: RecordingLocation? = null,
+    val vaultLocked: Boolean = false,
+    val enableProvenanceChain: Boolean = false,
     val bookmarks: List<RecordingBookmark> = emptyList(),
     val notes: String = ""
 )
@@ -150,7 +153,24 @@ class RecordingStorageManager(
                 }
             }
 
-        val usesV21 = request.location != null || resolvedBookmarks.any { !it.attachment.isNullOrBlank() }
+        val startedIso = SidecarStorageContract.formatUtcIsoTimestamp(request.startedAtEpochMs)
+        val provenanceSeal = if (request.enableProvenanceChain) {
+            val existing = listRecordings(limit = 10_000)
+                .filter { it.audioFile.absolutePath != encoded.file.absolutePath }
+            ProvenanceChainLedger.nextSeal(
+                existingEntries = existing,
+                audioSha256 = encoded.sha256,
+                startedAtIso = startedIso,
+                durationMs = encoded.durationMs
+            )
+        } else {
+            null
+        }
+
+        val usesV21 = request.location != null ||
+            request.vaultLocked ||
+            provenanceSeal != null ||
+            resolvedBookmarks.any { !it.attachment.isNullOrBlank() }
         val metadata = SidecarMetadataV2(
             schemaVersion = if (usesV21) SidecarMetadataV2.SCHEMA_VERSION_V2_1 else SidecarMetadataV2.SCHEMA_VERSION_V2,
             sourceType = request.sourceType.wireValue,
@@ -158,7 +178,7 @@ class RecordingStorageManager(
             phoneNumber = request.phoneNumber,
             contactName = request.contactName,
             voipApp = request.voipApp,
-            startedAtIso = SidecarStorageContract.formatUtcIsoTimestamp(request.startedAtEpochMs),
+            startedAtIso = startedIso,
             durationMs = encoded.durationMs,
             codec = encoded.codec.id,
             bitrateBps = encoded.bitrateBps,
@@ -167,6 +187,8 @@ class RecordingStorageManager(
             dspAgcDb = request.dspAgcDb,
             sha256 = encoded.sha256,
             location = request.location,
+            vaultLocked = request.vaultLocked,
+            provenance = provenanceSeal,
             bookmarks = resolvedBookmarks,
             notes = request.notes,
             talkerPhone = request.phoneNumber,
@@ -251,6 +273,23 @@ class RecordingStorageManager(
     /**
      * Atomically updates inline notes and bookmarks in an existing recording's .props JSON sidecar.
      */
+    /**
+     * Atomically toggles Private Vault protection on an existing recording's .props JSON sidecar.
+     */
+    fun setVaultLocked(
+        entry: RecordedEntry,
+        locked: Boolean
+    ): SidecarMetadataV2? {
+        val existing = entry.metadata ?: return null
+        val updated = existing.copy(
+            schemaVersion = if (locked) SidecarMetadataV2.SCHEMA_VERSION_V2_1 else existing.schemaVersion,
+            vaultLocked = locked
+        )
+        val sidecarFile = entry.sidecarFile ?: SidecarStorageContract.sidecarFileForAudio(entry.audioFile)
+        SidecarStorageContract.writeSidecarAtomically(sidecarFile, updated)
+        return updated
+    }
+
     fun updateSidecarNotesAndBookmarks(
         entry: RecordedEntry,
         newNotes: String,

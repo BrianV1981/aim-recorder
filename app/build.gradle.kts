@@ -12,8 +12,8 @@ android {
         applicationId = "com.aim.recorder"
         minSdk = 24
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.5.0"
+        versionCode = 10
+        versionName = "0.6.0"
     }
 
     buildTypes {
@@ -68,6 +68,7 @@ dependencies {
 
     // Core Android dependencies (fragment-ktx pinned at 1.8.6 per field invariant)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)

@@ -8,6 +8,7 @@ import com.aim.recorder.capture.ShakeSensitivity
 import com.aim.recorder.dsp.DspConfig
 import com.aim.recorder.dsp.PreRollRingBuffer
 import com.aim.recorder.dsp.SilenceSkipVadConfig
+import com.aim.recorder.security.SyncDestinationType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -55,7 +56,18 @@ data class RecorderAppConfig(
     @SerialName("opt_in_geotagging") val optInGeotagging: Boolean = false,
     @SerialName("silence_skip_enabled") val silenceSkipEnabled: Boolean = false,
     @SerialName("silence_threshold_db") val silenceThresholdDb: Int = SilenceSkipVadConfig.DEFAULT_THRESHOLD_DB.toInt(),
-    @SerialName("input_device_preference") val inputDevicePreference: String = InputDevicePreference.AUTO.key
+    @SerialName("input_device_preference") val inputDevicePreference: String = InputDevicePreference.AUTO.key,
+    @SerialName("app_biometric_lock_enabled") val appBiometricLockEnabled: Boolean = false,
+    @SerialName("sync_vault_recordings") val syncVaultRecordings: Boolean = false,
+    @SerialName("provenance_chain_enabled") val provenanceChainEnabled: Boolean = true,
+    @SerialName("standalone_sync_type") val standaloneSyncType: String = SyncDestinationType.NONE.key,
+    @SerialName("standalone_sync_url") val standaloneSyncUrl: String = "",
+    @SerialName("standalone_sync_bucket") val standaloneSyncBucket: String = "",
+    @SerialName("standalone_sync_region") val standaloneSyncRegion: String = "auto",
+    @SerialName("standalone_sync_username") val standaloneSyncUsername: String = "",
+    @SerialName("standalone_sync_secret") val standaloneSyncSecret: String = "",
+    @SerialName("standalone_sync_encrypt_enabled") val standaloneSyncEncryptEnabled: Boolean = true,
+    @SerialName("standalone_sync_passphrase") val standaloneSyncPassphrase: String = ""
 ) {
     fun resolvedCodec(): AudioCodecProfile = AudioCodecProfile.fromId(codecId)
 
@@ -66,6 +78,8 @@ data class RecorderAppConfig(
     fun resolvedInputDevicePreference(): InputDevicePreference = InputDevicePreference.fromKey(inputDevicePreference)
 
     fun resolvedSilenceThresholdDb(): Float = silenceThresholdDb.coerceIn(-60, -20).toFloat()
+
+    fun resolvedStandaloneSyncType(): SyncDestinationType = SyncDestinationType.fromKey(standaloneSyncType)
 
     fun resolvedAudioSource(): AudioSourceCandidate =
         AudioSourceCandidate.entries.firstOrNull {

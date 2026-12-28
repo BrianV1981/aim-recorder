@@ -92,13 +92,21 @@ Enable or disable in `Settings → Capture → Public Automation Intent API` (de
 
 ---
 
-## 6. Reviewing Feed, Bookmarks & Inline Notes
+## 6. Zero-Trust Privacy Vault & Cryptographic Provenance (`v0.6.0`)
 
-- **Reviewing in the Feed Tab:** Search by caller, filename, note text, or bookmark label; tap any recording to scrub playback, jump directly to bookmark markers, inspect geotags & evidence photo thumbnails, nudge/rename/delete bookmarks inline, or save inline notes directly into `.props/<stem>.json`.
+- **Biometric / Device-Credential App & Private Vault Lock:** Enable **Require Biometric / PIN to Open App** in `Settings → Vault` (powered by local Android `BiometricPrompt`, zero Play Services). Mark any recording **Vault** in the Feed tab to hide it behind biometric authentication and exclude it from automatic external sync broadcasts unless explicitly opted in.
+- **Tamper-Evident Provenance Hash Chain (`prev_sha256`):** Each recording's audio `sha256`, UTC ISO timestamp, duration, and sequence number are cryptographically chained into `provenance: {chain_seq, prev_sha256, chain_hash}` inside `.props/<stem>.json`. Tap **Verify Provenance Chain** in `Settings → Vault` to audit every recording on disk and immediately flag any altered audio bytes or metadata.
+- **Optional Standalone `SyncDestination` Export (WebDAV / S3 + `AES-256-GCM`):** For standalone users running `aim-recorder` without `aim-mobile-backup`, configure WebDAV (Nextcloud/Synology) or any S3-Compatible endpoint (Cloudflare R2, MinIO, Backblaze B2, AWS S3) in `Settings → Vault` with optional client-side `AES-256-GCM` (`AIMV1`, PBKDF2-HMAC-SHA256 120k iterations) `.aimenc` encryption before upload.
 
 ---
 
-## 7. Open Storage & `aim-mobile-backup` Handshake
+## 7. Reviewing Feed, Bookmarks & Inline Notes
+
+- **Reviewing in the Feed Tab:** Search by caller, filename, note text, or bookmark label; tap any recording to scrub playback, jump directly to bookmark markers, inspect geotags & evidence photo thumbnails, toggle Private Vault protection, nudge/rename/delete bookmarks inline, or save inline notes directly into `.props/<stem>.json`.
+
+---
+
+## 8. Open Storage & `aim-mobile-backup` Handshake
 
 - **Folder:** `/storage/emulated/0/Documents/AIMRecorder/All/`
 - **Sidecars:** `.props/<stem>.json` (Schema `v2.0` with `sha256`, `bookmarks[]`, `notes`, `dsp_agc_db`, plus TalkerACR-compatible aliases).
