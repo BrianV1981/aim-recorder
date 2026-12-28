@@ -1,9 +1,9 @@
 # A.I.M. Recorder (`aim-recorder`) — Engineering Handoff
 
-> **Updated:** 2026-12-28T14:00:00-05:00
-> **Updated by:** Antigravity (`3b2dd157-18b2-4fbb-b81f-a426ca91adc8`)
-> **Current Baseline:** **`v0.3.4`** (`e28e9d1` on `BrianV1981/aim-recorder` `main`, `42/42` pure-JVM unit tests green, `0` Kotlin warnings, GitHub Actions CI green on Run `52357137085`, installed live on Brian's Galaxy S23 `RFCW21FWELN`)
-> **Priority Mission:** Execute **Issue #1 (`v0.4.0`: Instant Capture Triggers)** of the codified S-Class Sovereign Recorder Roadmap (**Issues #1 → #5**) — **and perform a mandatory `/aim-handoff` immediately after completing each phase/issue**
+> **Updated:** 2026-12-28T14:30:00-05:00
+> **Updated by:** Antigravity (`f1fc5baf-f0f2-4a4b-a286-69c4b2c3230d`)
+> **Current Baseline:** **`v0.4.0`** (`35c1f5a` on `BrianV1981/aim-recorder` `main`, `53/53` pure-JVM unit tests green, `0` Kotlin warnings, GitHub Actions CI green on Run `52368641053`, installed & live-verified on Brian's Galaxy S23 `RFCW21FWELN`)
+> **Priority Mission:** Execute **Issue #2 (`v0.5.0`: Field Evidence & Studio Pro)** of the codified S-Class Sovereign Recorder Roadmap (**Issues #2 → #5**) — **and perform a mandatory `/aim-handoff` immediately after completing each phase/issue**
 > **Operator:** Brian (`@BrianV1981`)
 
 ---
@@ -18,6 +18,7 @@
 | `3b2dd157` / Ecosystem Sync | Coordinated via A-Mail with `aim-mobile-backup v0.5.4 → v0.5.8` (`9e34b6c`, `6632236`, live on S23) & `aim-calendar` (`ecc019d`, Issue #44, live `:8765/:8766`). Live A/B proved memos ranked #1 (`-27.9 dB`) and normalized cellular `.m4a` beat TalkerACR (`369` vs `327` and `41` vs `36` diarized words) | ✅ RESOLVED |
 | `3b2dd157` / `v0.3.1`–`v0.3.4` (`d27723f`, `a2c8fbb`, `6e9537f`, `839e2ba`, `e28e9d1`) | Unified 6 canonical `aim-grammar` themes + `AimMatrixScramble` + Sovereign Hero + Buy Me a Coffee (`v0.3.1`), added GitHub Actions CI (`a2c8fbb`, Run `52357137085` green), added dedicated `-18 LUFS` Cellular/VoIP AGC (`+28 dB`, `-64 dB` gate, `3 ms/180 ms`, `0.89` ceiling) + 3s post-hangup caller-ID (`v0.3.2`), wired press-any-button Matrix scramble (`v0.3.3`), fixed `Save` button wrapping + added inline Bookmark Edit/Nudge/Remove controls (`v0.3.4`, `42/42` tests, `0` warnings, live on S23), and synced `aim-mobile-backup v0.5.8` to 100% tactile UI parity | ✅ RESOLVED |
 | `3b2dd157` / S-Class Roadmap (`4e0071c`, `443c243`) | Published Competitive Paywall Audit & Sovereign Moat Blueprint (`memory-wiki/pages/competitive_moat_blueprint.md`) and opened codified GitHub Issues **#1 (`v0.4.0`) → #5 (`v1.0.0`)** on `BrianV1981/aim-recorder` | ✅ RESOLVED |
+| `f1fc5baf` / `v0.4.0` (`8f51bcd`, `35c1f5a`) | Closed **Issue #1** — shipped pure-JVM `PreRollRingBuffer` (`30s/60s/180s` circular PCM-16 RAM buffer + live flush & call preemption), `ShakeToMarkDetector` (`Sensitive/Balanced/Firm` + `1.8s` debounce + `45 ms` haptic pulse), `1×1` & `4×1` 6-theme Home Screen Widgets (`AimRecorderWidgetProvider`), Public Automation Intent API (`AutomationIntentContract` / `AutomationIntentReceiver` + Tasker/MacroDroid/Android Auto recipes in `docs/USER_GUIDE.md`); `53/53` tests, `0` warnings, CI green (`52368641053`), live E2E verified on S23 (`RFCW21FWELN`) | ✅ RESOLVED |
 
 ---
 
@@ -46,46 +47,44 @@
 
 ### Execution Queue (in order — 1 phase per session → `/aim-handoff`)
 
-#### 1️⃣ Issue #1 (`v0.4.0`) — Instant Capture Triggers (NEXT UP)
-- **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/1
-- **Problem:** Users currently open the app or Quick Settings tile to record; top paid apps lock Pre-Roll Audio Dashcam (`$5–$30`), Shake-to-Mark (`$10–$30/yr`), Home Screen Widgets (`$5`), and hardware/Android Auto triggers behind paywalls.
-- **Fix:** Inside `.\aim.ps1 fix 1`:
-  1. Build pure-JVM `PreRollRingBuffer` (`30s / 60s / 180s` circular PCM-16 RAM buffer, zero disk wear until **Save Last N sec** flushes buffered audio into `AacM4aEncoder` + continues recording live).
-  2. Build pure-JVM `ShakeToMarkDetector` (3-axis accelerometer magnitude spike + debounce -> drops live timestamped bookmark + haptic vibration pulse mid-call or mid-memo).
-  3. Build `1×1` & `4×1` Home Screen Widgets (`AimRecorderWidgetProvider`) matching the active 6-theme palette.
-  4. Build Public Automation Intent API (`com.aim.recorder.intent.START_MEMO`, `STOP`, `ADD_BOOKMARK`, `SAVE_PREROLL`) + document Tasker/MacroDroid/Bluetooth-button/Android-Auto voice trigger recipes in `docs/USER_GUIDE.md`.
-  5. Bump to `v0.4.0`, verify 0 warnings & CI green, promote, close Issue #1, install on S23 (`RFCW21FWELN`), and **execute `/aim-handoff`**.
-- **Key files:** `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\capture\`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\dsp\`, `C:\Users\kingb\aim-recorder\app\src\main\AndroidManifest.xml`, `C:\Users\kingb\aim-recorder\docs\USER_GUIDE.md`
-
-#### 2️⃣ Issue #2 (`v0.5.0`) — Field Evidence & Studio Pro
+#### 1️⃣ Issue #2 (`v0.5.0`) — Field Evidence & Studio Pro (NEXT UP)
 - **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/2
-- Opt-in GPS Geotagging (Schema `v2.1`), Timestamped Bookmark Photo Evidence Attachments (`.props/media/*.jpg` + coordinate with `aim-mobile-backup` & `aim-calendar`), pure-JVM `SilenceSkipVadProcessor`, External USB-C/Bluetooth Mic Routing (`AudioDeviceInfo`), and Multi-Codec (`Opus .ogg` / lossless `FLAC`). Finish → **execute `/aim-handoff`**.
+- **Problem:** Field contractors, journalists, and studio power users currently lack geotagged `.props` sidecars, timestamped job-site photo attachments linked to bookmarks, dead-air Silence Skipping VAD for long walkthroughs/lectures, explicit USB-C/Bluetooth external mic selection, and optional Opus/FLAC codecs (all paywalled across Cube ACR, Easy Voice Recorder Pro, Hi-Q MP3, and Voice Record Pro).
+- **Fix:** Inside `.\aim.ps1 fix 2`:
+  1. **Opt-In GPS Geotagging (Schema `v2.1`):** Backwards-compatible `location: {lat, lon, accuracy_m, label}` captured strictly one-shot at recording start (zero background GPS tracking when idle; opt-in toggle in Settings → Capture).
+  2. **Timestamped Bookmark Photo Evidence Attachments:** Capture/attach photos mid-memo or in Feed stored atomically in `.props/media/<stem>_<offset_ms>.jpg` and linked in `bookmarks[].attachment`; coordinate via A-Mail with `aim-mobile-backup` and `aim-calendar` so `.props/media/*.jpg` ships in Delta ZIP and embeds into Daily Notes.
+  3. **Pure-JVM Silence Skipping (`SilenceSkipVadProcessor.kt`):** Optional RMS dB VAD with configurable threshold, hangover tail, and pre-speech lead-in buffer so long memos/lectures trim dead air without clipping word onsets.
+  4. **External USB-C / Bluetooth Mic Routing & Multi-Codec Pro Modes:** Explicit `AudioDeviceInfo` input selector (`Built-in Mic`, `USB-C External Mic`, `Bluetooth HFP Mic` for field memos) + optional `OpusOggEncoder` (`.ogg @ 24 kbps`) and lossless `FlacEncoder` (`.flac`) alongside the locked default `AAC-LC (.m4a @ 48 kbps)`.
+  5. Bump to `v0.5.0` (including `SidecarMetadataV2.RECORDER_VERSION`!), verify 0 warnings & CI green, promote, close Issue #2, install & live-verify on S23 (`RFCW21FWELN`), and **execute `/aim-handoff`**.
+- **Key files:** `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\storage\SidecarMetadataModels.kt`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\dsp\`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\codec\`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\capture\RecordingForegroundService.kt`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\ui\screens\`
 
-#### 3️⃣ Issue #3 (`v0.6.0`) — Zero-Trust Privacy Vault & Cryptographic Provenance
+#### 2️⃣ Issue #3 (`v0.6.0`) — Zero-Trust Privacy Vault & Cryptographic Provenance
 - **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/3
 - Local `BiometricPrompt` App & Per-Recording Private Vault Lock (keep `fragment-ktx:1.8.6` pinned!), tamper-evident `ProvenanceChainLedger` (`prev_sha256`), and optional standalone `SyncDestination` export (WebDAV / S3 + AES-256-GCM). Finish → **execute `/aim-handoff`**.
 
-#### 4️⃣ Issue #4 (`v0.7.0`) — Wear OS Companion (`com.aim.recorder.wear`)
+#### 3️⃣ Issue #4 (`v0.7.0`) — Wear OS Companion (`com.aim.recorder.wear`)
 - **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/4
 - Multi-module `:wear` companion for Galaxy Watch & Pixel Watch: offline wrist memo recorder + Wear Tile + live phone-call Pause/+Mark/Stop wrist remote synced via Wear DataLayer. Finish → **execute `/aim-handoff`**.
 
-#### 5️⃣ Issue #5 (`v1.0.0`) — Sovereign Public Launch
+#### 4️⃣ Issue #5 (`v1.0.0`) — Sovereign Public Launch
 - **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/5
 - Reproducible signed Release APK workflow + `SHA256SUMS`, Obtainium & F-Droid `fastlane` metadata, and published Whisper/Pyannote benchmark suite (`docs/BENCHMARKS.md`). Finish → **execute `/aim-handoff`**.
 
 ---
 
-## 3. DETAILED ANALYSIS / BREAKDOWN (FOR NEXT PHASE: ISSUE #1 `v0.4.0`)
-1. **Pre-Roll Circular RAM Buffer (`PreRollRingBuffer.kt`):**
-   - At `32 kHz` mono PCM-16 (`64 KB/sec`): `30s` = `1.92 MB`, `60s` = `3.84 MB`, `180s` = `11.52 MB` RAM — negligible on Galaxy S23 (`8 GB` RAM) with zero flash storage wear!
-   - Pure-JVM ring buffer (`ShortArray(capacitySamples)`, `writePos`, `filledSamples`) exposing `write(samples, length)` and `drainInOrder(): ShortArray`.
-   - When `RecordingForegroundService` runs in `PRE_ROLL_ARMED` state, `AudioRecord` feeds raw PCM-16 into `PreRollRingBuffer` (zero encoder/disk IO). On `ACTION_SAVE_PREROLL`, it immediately initializes `AudioDspPipeline` + `AacM4aEncoder`, feeds `drainInOrder()` through DSP -> encoder in 20 ms chunks, marks a bookmark at the "Trigger Point", and seamlessly continues live capture until `Stop`!
-2. **Shake-to-Mark (`ShakeToMarkDetector.kt`):**
-   - Pure-JVM detector accepting `(ax, ay, az, timestampMs)`: computes gravity-removed linear acceleration `abs(sqrt(ax² + ay² + az²) - 9.80665)`, triggers when exceeding configurable threshold (default `~14 m/s²`) with `1,800 ms` debounce cooldown so one shake stamps exactly 1 bookmark + triggers a crisp `VibrationEffect.createOneShot(45, ...)` pulse.
-3. **Home Screen Widgets (`AppWidgetProvider`):**
-   - RemoteViews layouts (`1×1` circular Emerald Matrix mic toggle + `4×1` bar with live status, Memo toggle, `+Mark`, `Save 60s`), updated cleanly whenever `RecordingStateBus` changes status.
-4. **Public Automation Intent API (`AutomationIntentReceiver.kt`):**
-   - Exported `BroadcastReceiver` (opt-in toggle in Settings → Capture, default ON for local automation apps) accepting `com.aim.recorder.intent.START_MEMO`, `STOP`, `ADD_BOOKMARK` (optional `label` extra), and `SAVE_PREROLL` -> routes safely to `RecordingForegroundService`.
+## 3. DETAILED ANALYSIS / BREAKDOWN (FOR NEXT PHASE: ISSUE #2 `v0.5.0`)
+1. **Schema `v2.1` Opt-In Geotagging & Bookmark Photo Attachments (`SidecarMetadataModels.kt`):**
+   - Keep `schemaVersion` backwards-compatible (`v2.0` readers already use `ignoreUnknownKeys = true`); add nullable `location: RecordingLocation? = null` (`lat`, `lon`, `accuracyM`, `label`) on `SidecarMetadataV2` and nullable `attachment: String? = null` (relative path like `.props/media/<stem>_<offset_ms>.jpg`) on `RecordingBookmark`.
+   - Use Android's native `LocationManager` (`ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION`, zero Google Play Services `FusedLocationProvider`!) strictly one-shot (`getCurrentLocation` on API 30+ / `getLastKnownLocation` fallback) ONLY when the opt-in setting is enabled and a recording starts.
+   - For bookmark photos, use `ActivityResultContracts.TakePicture` (via `FileProvider` temp file) or `PickVisualMedia`, resize/compress cleanly to JPEG (`<= 1600px`, quality 85), and save atomically into `.props/media/<stem>_<offset_ms>.jpg`.
+2. **Pure-JVM Silence Skipping VAD (`SilenceSkipVadProcessor.kt`):**
+   - Pure-JVM frame classifier (`zero android.* imports`) with configurable `silenceThresholdDb` (default `-44 dBFS`), `hangoverMs` (default `600 ms` so trailing syllables/breaths are never chopped), and a tiny `preSpeechLeadInFrames` ring (e.g., `100 ms` = 5 × 20 ms frames) so hard consonant onsets are flushed cleanly before speech resumes!
+   - Expose `evaluateFrame(pcm16, length): VadDecision` returning ordered frames to encode (empty when skipping sustained silence; lead-in + current frame on speech onset; current frame during speech/hangover) plus `totalSkippedMs` telemetry for Studio UI.
+3. **External USB-C / Bluetooth Mic Routing (`AudioDeviceInfo`) & Multi-Codec (`Opus` / `FLAC`):**
+   - Query `AudioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)` for `TYPE_USB_DEVICE` / `TYPE_USB_HEADSET` / `TYPE_BLUETOOTH_SCO` / `TYPE_BUILTIN_MIC`, and call `audioRecord.setPreferredDevice(selectedDevice)` when capturing Field Voice Memos (with clear UI note that cellular calls remain bound to handset earpiece/speakerphone on non-root Android).
+   - Implement `OpusOggEncoder` (API 29+ hardware `MediaCodec` `MIMETYPE_AUDIO_OPUS` + `MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG` @ `24 kbps / 48 kHz` or `24 kHz`, graceful fallback to AAC-LC on API < 29) and pure-JVM/hardware `FlacEncoder` (`.flac` lossless via `MediaCodec` `MIMETYPE_AUDIO_FLAC` or clean PCM-in-FLAC/WAV framing, keeping `AAC-LC .m4a @ 48 kbps` as the locked default!).
+4. **Ecosystem Coordination (`aim-mobile-backup` & `aim-calendar`):**
+   - After designing the `.props/media/*.jpg` layout, check whether `aim-mobile-backup` already walks `.props/` recursively or needs a quick A-Mail heads-up so bookmark photos travel in Delta ZIP into `aim-calendar` Daily Notes.
 
 ---
 
@@ -104,6 +103,8 @@
 > 4. **KEEP `androidx.fragment:fragment-ktx:1.8.6` PINNED:** Required so `androidx.biometric:biometric:1.1.0` (Issue #3) never crashes Compose `rememberLauncherForActivityResult` with 32-bit `requestCode` errors.
 > 5. **NO-WRAP BUTTONS & SINGLE-LINE PILLS:** Always use `AimMatrixButton` / `AimMatrixOutlinedButton` (`softWrap = false`) and give sibling `Row` text `Modifier.weight(1f)` + `maxLines = 1, overflow = TextOverflow.Ellipsis`.
 > 6. **A-MAIL CLI QUOTING ON WINDOWS:** Always pass `--body-file <path>` to `aim-mail send` / `aim-mail reply` when body text contains quotes; omit `--wake` when messaging Windows `agy-desktop-sidecar` peers, and run `wsl bash -lc "amail pulse --agent <target> --json"` when waking WSL2 `tmux` peers (`aim-calendar`, `aim-joshua`).
+> 7. **BUMP ALL 4 VERSION STRINGS ON EVERY RELEASE:** Remember to update `app/build.gradle.kts` (`versionCode` + `versionName`), `MainActivity.kt` top pill, `SettingsScreen.kt` Coffee card, AND `SidecarMetadataV2.RECORDER_VERSION` in `SidecarMetadataModels.kt`!
+> 8. **ADB SHELL BROADCAST QUOTING IN POWERSHELL:** Wrap the entire `am broadcast ...` command inside a single quoted string (`& $adb -s $target shell "am broadcast ..."`) so PowerShell does not split multi-word `--es` extras into bogus package tokens.
 
 ---
 
@@ -112,7 +113,7 @@
 - **Constitution & Launcher:** `C:\Users\kingb\aim-recorder\AGENTS.md`, `C:\Users\kingb\aim-recorder\aim.ps1`
 - **Memory Wiki:** `C:\Users\kingb\aim-recorder\memory-wiki\index.md`, `C:\Users\kingb\aim-recorder\memory-wiki\log.md`, `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md`
 - **User Guide & CI:** `C:\Users\kingb\aim-recorder\docs\USER_GUIDE.md`, `C:\Users\kingb\aim-recorder\.github\workflows\ci.yml`
-- **Latest Staged APK:** `C:\Users\kingb\aim-recorder\app\build\outputs\apk\debug\aim-recorder-v0.3.4-debug.apk`
+- **Latest Staged APK:** `C:\Users\kingb\aim-recorder\app\build\outputs\apk\debug\aim-recorder-v0.4.0-debug.apk`
 - **Core Sources:** `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\` (`dsp/`, `capture/`, `codec/`, `storage/`, `calibration/`, `ui/`)
 - **Sibling Repos:** `C:\Users\kingb\aim-mobile-backup` (`v0.5.8` @ `6632236`), `aim-calendar` (WSL2 `~/aim-calendar`, `ecc019d`, `:8765/:8766`)
 
@@ -134,5 +135,5 @@
 
 ## 9. IMMEDIATE NEXT STEPS
 1. Run `.\aim.ps1 doctor`, `git status -sb`, `gh issue list --repo BrianV1981/aim-recorder --state open`, and `aim-mail check aim-recorder --json`.
-2. Read `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md`.
-3. Confirm with Operator Brian whether to immediately spawn `.\aim.ps1 fix 1` to build **Issue #1 (`v0.4.0` — Pre-Roll Audio Dashcam RAM Buffer, Shake-to-Mark, `1×1`/`4×1` Home Screen Widgets & Public Automation Intent API)**, and remember to run **`/aim-handoff`** immediately after completing and promoting `v0.4.0`!
+2. Read `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md` and `gh issue view 2 --repo BrianV1981/aim-recorder`.
+3. Confirm with Operator Brian whether to immediately spawn `.\aim.ps1 fix 2` to build **Issue #2 (`v0.5.0` — Opt-In Geotagging, Timestamped Bookmark Photo Evidence Attachments, Pure-JVM Silence Skipping VAD, External USB-C/BT Mic Routing & Multi-Codec Opus/FLAC)**, and remember to run **`/aim-handoff`** immediately after completing and promoting `v0.5.0`!
