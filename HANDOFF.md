@@ -1,9 +1,9 @@
 # A.I.M. Recorder (`aim-recorder`) — Engineering Handoff
 
-> **Updated:** 2026-12-28T15:02:00-05:00
+> **Updated:** 2026-12-28T18:38:00-05:00
 > **Updated by:** Antigravity (`f1fc5baf-f0f2-4a4b-a286-69c4b2c3230d`)
-> **Current Baseline:** **`v0.6.0`** (`ed5b223` on `BrianV1981/aim-recorder` `main`, `63/63` pure-JVM unit tests green, `0` Kotlin warnings, GitHub Actions CI green on Run `52373937644`, installed & live-verified on Brian's Galaxy S23 `RFCW21FWELN`)
-> **Priority Mission:** Execute **Issue #4 (`v0.7.0`: Wear OS Companion `com.aim.recorder.wear`)** of the codified S-Class Sovereign Recorder Roadmap (**Issues #4 → #5**) — **and perform a mandatory `/aim-handoff` immediately after completing each phase/issue**
+> **Current Baseline:** **`v0.7.0`** (`9fece84` on `BrianV1981/aim-recorder` `main`, `66/66` pure-JVM tests green across `:wear-protocol` + `:app`, `0` Kotlin warnings across `:app`/`:wear`/`:wear-protocol`, GitHub Actions multi-module CI green on Run `52409366824`, both `aim-recorder-v0.7.0-debug.apk` & `aim-recorder-wear-v0.7.0-debug.apk` staged locally; S23 `RFCW21FWELN` was offline during `v0.7.0` push so install when reconnected)
+> **Priority Mission:** Execute **Issue #5 (`v1.0.0`: Sovereign Public Launch)** — the final phase of the S-Class Sovereign Recorder Roadmap — **and perform a mandatory `/aim-handoff` upon completion**
 > **Operator:** Brian (`@BrianV1981`)
 
 ---
@@ -21,6 +21,7 @@
 | `f1fc5baf` / `v0.4.0` (`8f51bcd`, `35c1f5a`) | Closed **Issue #1** — shipped pure-JVM `PreRollRingBuffer` (`30s/60s/180s` circular PCM-16 RAM buffer + live flush & call preemption), `ShakeToMarkDetector` (`Sensitive/Balanced/Firm` + `1.8s` debounce + `45 ms` haptic pulse), `1×1` & `4×1` 6-theme Home Screen Widgets (`AimRecorderWidgetProvider`), Public Automation Intent API (`AutomationIntentContract` / `AutomationIntentReceiver` + Tasker/MacroDroid/Android Auto recipes in `docs/USER_GUIDE.md`); `53/53` tests, `0` warnings, CI green (`52368641053`), live E2E verified on S23 (`RFCW21FWELN`) | ✅ RESOLVED |
 | `f1fc5baf` / `v0.5.0` (`4ce5749`) | Closed **Issue #2** — shipped Schema `v2.1` opt-in one-shot GPS geotagging (`OneShotLocationResolver`, zero Play Services), timestamped bookmark photo evidence attachments (`.props/media/*.jpg`, `BookmarkPhotoHelper` + scoped `FileProvider` in Studio & Feed with thumbnails/preview), pure-JVM `SilenceSkipVadProcessor` (`100 ms` lead-in + `600 ms` hangover), `AudioInputRouter` (`USB-C / BT / Built-in` Field Memo routing), and Multi-Codec (`OpusOggEncoder` + pure-JVM RFC 9639 lossless `FlacEncoder`); `58/58` tests, `0` warnings, CI green (`52371267703`), A-Mail synced to `aim-mobile-backup` & `aim-calendar`, live on S23 (`RFCW21FWELN`) | ✅ RESOLVED |
 | `f1fc5baf` / `v0.6.0` (`ed5b223`) | Closed **Issue #3** — shipped local `BiometricPrompt` App & Private Vault lock (`androidx.biometric:1.1.0` + pinned `fragment-ktx:1.8.6`, zero Play Services), pure-JVM `VaultFilterPolicy` (Feed hiding + external sync suppression), pure-JVM `ProvenanceChainLedger` (`prev_sha256` hash chain + in-app verifier), and pure-JVM `AesGcmEnvelope` (`AIMV1` PBKDF2 120k + AES-256-GCM) + standalone `SyncDestination` (`WebDavSyncDestination` + AWS SigV4 `S3CompatibleSyncDestination`); `63/63` tests, `0` warnings, CI green (`52373937644`), live genesis provenance seal `#1` verified on S23 (`RFCW21FWELN`) | ✅ RESOLVED |
+| `f1fc5baf` / `v0.7.0` (`9fece84`) | Closed **Issue #4** — shipped pure-JVM `:wear-protocol` (CRC-32 framed chunk transfer + remote commands), `:wear` Wear OS Companion (`com.aim.recorder.wear`, `minSdk=30`, Pure OLED Black & Emerald Matrix Compose UI, offline `AAC-LC 48k` wrist recorder, ProtoLayout Quick Tile, live phone-call remote), and phone-side FOSS Bluetooth RFCOMM `WearCompanionBridgeService` + `WearSidecarMerger` (zero Play Services in `:app` and `:wear`); `66/66` tests, `0` warnings, multi-module CI green (`52409366824`), Phone + Wear APKs staged | ✅ RESOLVED |
 
 ---
 
@@ -47,38 +48,35 @@
 > **⚠️ MANDATORY RELAY RULE (Operator Directive `2026-12-28`):**
 > **After finishing EACH phase / GitHub Issue (`#1 → v0.4.0`, `#2 → v0.5.0`, `#3 → v0.6.0`, `#4 → v0.7.0`, `#5 → v1.0.0`) — once tests pass, worktree is promoted to `main`, APK is verified on `dev-phone` (when connected), and the GitHub Issue is closed — you MUST immediately perform a full `/aim-handoff` (update `memory-wiki/` + `HANDOFF.md`, seal blackbox vault, commit & push directly to `origin/main`) before handing off to a fresh session for the next phase.** Do NOT chain multiple phases in one bloated context window without executing `/aim-handoff` at the end of each phase.
 
-### Execution Queue (in order — 1 phase per session → `/aim-handoff`)
+### Execution Queue (final phase → `/aim-handoff`)
 
-#### 1️⃣ Issue #4 (`v0.7.0`) — Wear OS Companion (`com.aim.recorder.wear`) (NEXT UP)
-- **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/4
-- **Problem:** Wave AI and Wear Audio Recorder lock wrist voice recording and phone sync behind paid subscriptions (`$5–$100/yr`), and users currently cannot record offline wrist memos or control active phone calls (Pause / +Mark / Stop) from a Galaxy Watch or Pixel Watch.
-- **Fix:** Inside `.\aim.ps1 fix 4`:
-  1. **Multi-Module Gradle Architecture (`:wear` + optional `:shared-protocol` or pure-JVM contract):** Add `:wear` module (`applicationId = "com.aim.recorder.wear"` or matching Wear OS companion manifest, `minSdk = 30`, `compileSdk = 36`, Compose for Wear OS styled in Pure OLED Black & Emerald Matrix).
-  2. **Pure-JVM Watch-to-Phone Payload Framing & Sidecar Merge Protocol (`WearTransferProtocol.kt`):** Deterministic envelope framing (`.m4a` audio + wrist bookmarks + UTC timestamp + SHA-256 deduplication key), phone-side ingest/merge into `/storage/emulated/0/Documents/AIMRecorder/All/` + `.props/<stem>.json` (preserving wrist bookmarks, sealing into `ProvenanceChainLedger`, and triggering `AimBackupHandshake`), and remote control command messages (`REMOTE_PAUSE`, `REMOTE_ADD_BOOKMARK`, `REMOTE_STOP`, `TELEMETRY_SNAPSHOT`).
-  3. **Standalone Offline Wrist Voice Memo Recorder + Wear Tile (`:wear`):** 1-tap wrist recording (`AAC-LC .m4a @ 48 kbps`), haptic start/stop/bookmark confirmation, Wear OS Quick Tile (`AimWearMemoTileService`), and phone sync transport (note: keep `:app` strictly zero Google Play Services! Evaluate pure Bluetooth RFCOMM / local HTTP / Wear DataLayer boundary carefully and keep `:app` clean of Play Services bloat per project invariants!).
-  4. **Live Phone-Call Wrist Remote:** Mirrors active phone recording state (`elapsedMs`, status, bookmark count) to the watch with 1-tap **Pause / +Mark / Stop** controls straight from the wrist.
-  5. Update `.github/workflows/ci.yml` so CI compiles and unit-tests BOTH `:app` and `:wear` with `0` warnings, bump to `v0.7.0` (all 4 version strings), promote, close Issue #4, verify on S23 (`RFCW21FWELN`), and **execute `/aim-handoff`**.
-- **Key files:** `C:\Users\kingb\aim-recorder\settings.gradle.kts`, `C:\Users\kingb\aim-recorder\gradle\libs.versions.toml`, `C:\Users\kingb\aim-recorder\wear\`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\capture\`, `C:\Users\kingb\aim-recorder\.github\workflows\ci.yml`
-
-#### 2️⃣ Issue #5 (`v1.0.0`) — Sovereign Public Launch
+#### 1️⃣ Issue #5 (`v1.0.0`) — Sovereign Public Launch (FINAL PHASE — NEXT UP)
 - **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/5
-- Reproducible signed Release APK workflow + `SHA256SUMS`, Obtainium & F-Droid `fastlane` metadata, and published Whisper/Pyannote benchmark suite (`docs/BENCHMARKS.md`). Finish → **execute `/aim-handoff`**.
+- **Problem:** All core features (`v0.1.0` → `v0.7.0`) are built and green in CI, but the repository still needs a tag-triggered reproducible signed Release pipeline + `SHA256SUMS.txt`, Obtainium & F-Droid `fastlane/metadata/android/en-US/` distribution files, published empirical Whisper/Pyannote A/B benchmarks (`docs/BENCHMARKS.md`), polished public `README.md`, and a clean `v1.0.0` GitHub Release.
+- **Fix:** Inside `.\aim.ps1 fix 5`:
+  1. **Reproducible Signed Release Pipeline (`.github/workflows/release.yml` + `app/build.gradle.kts` / `wear/build.gradle.kts`):**
+     - Add optional env-driven `signingConfigs` (`AIM_KEYSTORE_PATH`, `AIM_KEYSTORE_PASSWORD`, `AIM_KEY_ALIAS`, `AIM_KEY_PASSWORD`) with safe fallback to debug signing when secrets aren't set.
+     - Create tag-triggered `.github/workflows/release.yml` (`on: push: tags: ['v*']` + `workflow_dispatch`) running all unit tests, assembling Phone + Wear APKs, generating `SHA256SUMS.txt`, and publishing a GitHub Release automatically!
+  2. **Obtainium & F-Droid Distribution Metadata:**
+     - Create ready-to-import `distribution/obtainium-aim-recorder.json` (and Wear config).
+     - Create complete F-Droid `fastlane/metadata/android/en-US/` (`title.txt`, `short_description.txt`, `full_description.txt`, `changelogs/12.txt`).
+  3. **Published Whisper / Pyannote Empirical Benchmark Suite (`docs/BENCHMARKS.md`):**
+     - Document the empirical Galaxy S23 A/B test results comparing `aim-recorder` (`48 kbps / 32 kHz` AAC-LC + `-18 LUFS` Call DSP vs. studio memo DSP) against narrowband 8 kHz `.amr` TalkerACR (`369` vs `327` words, `41` vs `36` words, `-27.9 dB` studio memo lead, `21.6 MB/hr` storage, RAM footprint of Pre-Roll Dashcam `1.9 / 3.8 / 11.5 MB`).
+  4. **Final `README.md` & `docs/USER_GUIDE.md` Polish + `v1.0.0` Bump:**
+     - Bump all version strings to `v1.0.0` (`versionCode = 12`, `versionName = "1.0.0"` in `app/build.gradle.kts`, `wear/build.gradle.kts`, `MainActivity.kt`, `SettingsScreen.kt`, `SidecarMetadataModels.kt`).
+     - Polish `README.md` with full S-Class feature matrix, architecture overview, Obtainium/F-Droid/sideload install instructions, and ecosystem links (`aim-mobile-backup`, `aim-calendar`, `aim-ecosystem`).
+  5. Verify `0` warnings & all tests passing across `:wear-protocol`, `:app`, and `:wear`, promote to `main`, create annotated tag `v1.0.0`, install `v1.0.0` on Galaxy S23 (`RFCW21FWELN`) when connected, close Issue #5, and **execute `/aim-handoff`**.
+- **Key files:** `C:\Users\kingb\aim-recorder\.github\workflows\release.yml`, `C:\Users\kingb\aim-recorder\fastlane\metadata\android\en-US\`, `C:\Users\kingb\aim-recorder\distribution\`, `C:\Users\kingb\aim-recorder\docs\BENCHMARKS.md`, `C:\Users\kingb\aim-recorder\README.md`
 
 ---
 
-## 3. DETAILED ANALYSIS / BREAKDOWN (FOR NEXT PHASE: ISSUE #4 `v0.7.0`)
-1. **Zero-Play-Services Invariant vs Wear OS Transport Decision:**
-   - Remember `AGENTS.md` §1b: `:app` has **zero Google Play Services dependencies** (so F-Droid reproducible builds in Issue #5 stay 100% FOSS!).
-   - Standard `com.google.android.gms:play-services-wearable` pulls proprietary Play Services into `:app` (which breaks F-Droid!).
-   - **Sovereign Architecture Option (Confirm with Brian before coding if desired, or implement pure FOSS transport):**
-     - Use a pure-Kotlin FOSS **Bluetooth RFCOMM / LAN Companion Socket** transport (`WearCompanionBridge` — zero proprietary `play-services-wearable`!) OR isolate any optional Play-Services DataLayer strictly behind a separate flavor/module while keeping F-Droid FOSS `:app` 100% pure! Even better: pure Android `BluetoothAdapter` RFCOMM SPP UUID (`a1a2...`) works natively between Galaxy Watch (Wear OS) and Galaxy S23 over their existing Bluetooth pairing with **ZERO** Google Play Services dependency in EITHER `:app` or `:wear` — making BOTH APKs 100% MIT / F-Droid compliant!
-2. **Pure-JVM `WearTransferProtocol.kt` & `WearSidecarMerger.kt`:**
-   - Binary/JSON chunked frame protocol (`WearFrame`: `HEARTBEAT`, `TELEMETRY_STATE`, `REMOTE_CMD`, `MEMO_HEADER`, `MEMO_CHUNK`, `MEMO_COMMIT`, `MEMO_ACK`).
-   - Deterministic SHA-256 deduplication so re-transmitted wrist memos never duplicate files in `/storage/emulated/0/Documents/AIMRecorder/All/`.
-   - Merges wrist `bookmarks[]` + `wear_device_name` into Schema `v2.1` `.props/<stem>.json`, seals into `ProvenanceChainLedger`, and fires `AimBackupHandshake`.
-3. **`:wear` Compose UI & Wear Tile:**
-   - Pure OLED Black (`#000000`) canvas + Emerald Matrix (`#00FFA3`) circular record ring + crisp monospace timer (`00:00`) + 1-tap `+Mark` + `Stop` + Live Phone Remote card when phone recording is active!
-   - Wear Tile (`androidx.wear.tiles:tiles` + `androidx.wear.protolayout`) for 1-swipe wrist launch.
+## 3. DETAILED ANALYSIS / BREAKDOWN (FOR NEXT PHASE: ISSUE #5 `v1.0.0`)
+1. **Reproducible Signing Configuration (`app/build.gradle.kts` & `wear/build.gradle.kts`):**
+   - Read optional `System.getenv("AIM_KEYSTORE_PATH")` (decoded from base64 secret `AIM_KEYSTORE_B64` in GitHub Actions) so local builds and F-Droid builds never fail when signing secrets are absent, while tagged GitHub Releases produce verified signed release APKs + `SHA256SUMS.txt`!
+2. **F-Droid `fastlane` & Zero-Proprietary-Blob Verification:**
+   - Double-check both `app/build.gradle.kts` and `wear/build.gradle.kts` have ZERO `com.google.android.gms` / Play Services dependencies and ZERO `AD_ID` / `BILLING` permissions so F-Droid scanners pass cleanly on first submission.
+3. **Empirical Benchmark Integrity (`docs/BENCHMARKS.md`):**
+   - Cite ONLY verified empirical numbers from our live S23 sessions (never fabricate numbers!): `369 vs 327` words (`+12.8%`), `41 vs 36` words (`+13.9%`), `-27.9 dB` studio memo ranking #1, `48 kbps / 32 kHz` AAC-LC (~`21.6 MB/hr`), `24 kbps` Opus (~`10.8 MB/hr`), Pre-Roll RAM (`1.92 / 3.84 / 11.52 MB` with zero flash wear).
 
 ---
 
@@ -107,7 +105,7 @@
 - **Constitution & Launcher:** `C:\Users\kingb\aim-recorder\AGENTS.md`, `C:\Users\kingb\aim-recorder\aim.ps1`
 - **Memory Wiki:** `C:\Users\kingb\aim-recorder\memory-wiki\index.md`, `C:\Users\kingb\aim-recorder\memory-wiki\log.md`, `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md`
 - **User Guide & CI:** `C:\Users\kingb\aim-recorder\docs\USER_GUIDE.md`, `C:\Users\kingb\aim-recorder\.github\workflows\ci.yml`
-- **Latest Staged APK:** `C:\Users\kingb\aim-recorder\app\build\outputs\apk\debug\aim-recorder-v0.6.0-debug.apk`
+- **Latest Staged APKs:** `C:\Users\kingb\aim-recorder\app\build\outputs\apk\debug\aim-recorder-v0.7.0-debug.apk` & `C:\Users\kingb\aim-recorder\wear\build\outputs\apk\debug\aim-recorder-wear-v0.7.0-debug.apk`
 - **Core Sources:** `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\` (`dsp/`, `capture/`, `codec/`, `storage/`, `calibration/`, `ui/`)
 - **Sibling Repos:** `C:\Users\kingb\aim-mobile-backup` (`v0.5.8` @ `6632236`), `aim-calendar` (WSL2 `~/aim-calendar`, `ecc019d`, `:8765/:8766`)
 
@@ -129,5 +127,5 @@
 
 ## 9. IMMEDIATE NEXT STEPS
 1. Run `.\aim.ps1 doctor`, `git status -sb`, `gh issue list --repo BrianV1981/aim-recorder --state open`, and `aim-mail check aim-recorder --json`.
-2. Read `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md` and `gh issue view 4 --repo BrianV1981/aim-recorder`.
-3. Confirm with Operator Brian whether to immediately spawn `.\aim.ps1 fix 4` to build **Issue #4 (`v0.7.0` — Wear OS Companion `:wear` `com.aim.recorder.wear`, offline wrist memo recorder + Wear Tile + live phone-call wrist remote over 100% FOSS Bluetooth RFCOMM with zero Play Services)**, and remember to run **`/aim-handoff`** immediately after completing and promoting `v0.7.0`!
+2. Read `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md` and `gh issue view 5 --repo BrianV1981/aim-recorder`.
+3. Confirm with Operator Brian whether to immediately spawn `.\aim.ps1 fix 5` to execute **Issue #5 (`v1.0.0` — Sovereign Public Launch: Reproducible Signed Release Pipeline + `SHA256SUMS.txt`, Obtainium & F-Droid `fastlane` Metadata, Empirical Whisper/Pyannote `docs/BENCHMARKS.md`, and Polished `README.md`)**, and remember to run **`/aim-handoff`** immediately after completing and promoting `v1.0.0`!
