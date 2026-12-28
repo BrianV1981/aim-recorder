@@ -70,6 +70,7 @@ import com.aim.recorder.ui.screens.SettingsScreen
 import com.aim.recorder.ui.screens.VoiceMemoStudioScreen
 import com.aim.recorder.ui.theme.AimMatrixBackground
 import com.aim.recorder.ui.theme.AimRecorderTheme
+import com.aim.recorder.ui.theme.AimScrambleText
 import com.aim.recorder.ui.theme.AimUiTheme
 import com.aim.recorder.ui.theme.InterFontFamily
 import com.aim.recorder.ui.theme.JetBrainsMonoFamily
@@ -215,12 +216,14 @@ private fun AimRecorderAppShell(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
+                        AimScrambleText(
                             text = "A.I.M. Recorder",
+                            triggerKey = appConfig.uiTheme,
+                            color = tokens.textPrimary,
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 20.sp,
-                            color = tokens.textPrimary
+                            maxLines = 1
                         )
                         Text(
                             text = if (readiness.isAccessibilityLive) {
@@ -234,7 +237,7 @@ private fun AimRecorderAppShell(
                         )
                     }
                     AimMonospacePill(
-                        text = if (isCaptureBusy) telemetry.status.name else "v0.3.0",
+                        text = if (isCaptureBusy) telemetry.status.name else "v0.3.1",
                         accentColor = if (isCaptureBusy) tokens.statusError else tokens.accent,
                         leadingDot = true,
                         pulsing = isCaptureBusy || readiness.isAccessibilityLive

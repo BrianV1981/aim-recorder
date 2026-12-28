@@ -21,15 +21,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,12 +47,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aim.recorder.ui.theme.AimScrambleText
 import com.aim.recorder.ui.theme.AimUiTheme
 import com.aim.recorder.ui.theme.InterFontFamily
 import com.aim.recorder.ui.theme.JetBrainsMonoFamily
@@ -180,7 +186,7 @@ fun AimSectionLabel(
 }
 
 /**
- * Compact contextual info icon that opens a plain-English Emerald Matrix explanation dialog.
+ * Compact contextual info icon that opens a plain-English explanation dialog.
  */
 @Composable
 fun AimInfoBubble(
@@ -285,7 +291,7 @@ fun LiveWaveformCanvas(
 }
 
 /**
- * 2x2 visual theme swatch grid modeled directly on aim-connect's theme picker.
+ * 2-column visual theme swatch grid covering all 6 canonical A.I.M. themes.
  */
 @Composable
 fun AimThemeSwatchGrid(
@@ -378,16 +384,182 @@ private fun ThemeSwatchCard(
                 text = theme.label,
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
-                color = tokens.textPrimary
+                fontSize = 12.sp,
+                color = tokens.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = theme.subtitle,
                 fontFamily = JetBrainsMonoFamily,
                 fontSize = 10.sp,
-                color = tokens.textMuted
+                color = tokens.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+/**
+ * Signature A.I.M. Sovereign Hero Banner ("Own your stack. Don't rent a seat.") with Matrix scramble.
+ */
+@Composable
+fun AimSovereignHeroCard(
+    badgeText: String,
+    subtitle: String,
+    triggerKey: Any? = Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAimTokens.current
+    AimGlassCard(
+        modifier = modifier,
+        highlighted = true,
+        accentBorder = tokens.accent.copy(alpha = 0.35f)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AimMonospacePill(
+                text = badgeText,
+                accentColor = tokens.accent,
+                leadingDot = true,
+                pulsing = true
+            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "Own your stack.",
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 22.sp,
+                    letterSpacing = (-0.5).sp,
+                    color = tokens.textPrimary,
+                    textAlign = TextAlign.Center
+                )
+                AimScrambleText(
+                    text = "Don't rent a seat.",
+                    triggerKey = triggerKey,
+                    brush = Brush.horizontalGradient(listOf(tokens.accent, tokens.accentSecondary)),
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 22.sp,
+                    letterSpacing = (-0.5).sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+            Text(
+                text = subtitle,
+                fontFamily = InterFontFamily,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = tokens.textSecondary,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+/**
+ * Signature A.I.M. Open-Source & Buy Me a Coffee Support Card (ported from aim-grammar).
+ */
+@Composable
+fun AimCoffeeSupportCard(
+    appTitleAndVersion: String,
+    description: String,
+    onOpenCoffee: () -> Unit,
+    onOpenGithub: () -> Unit,
+    onOpenEcosystem: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalAimTokens.current
+    AimGlassCard(
+        modifier = modifier,
+        accentBorder = tokens.accent.copy(alpha = 0.32f)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = appTitleAndVersion,
+                fontFamily = JetBrainsMonoFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                letterSpacing = 0.6.sp,
+                color = tokens.accent,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = description,
+                fontFamily = InterFontFamily,
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                color = tokens.textSecondary,
+                textAlign = TextAlign.Center
+            )
+            Button(
+                onClick = onOpenCoffee,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFBBF24),
+                    contentColor = Color(0xFF09090B)
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LocalCafe,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "BUY ME A COFFEE",
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 12.sp,
+                    letterSpacing = 0.5.sp,
+                    maxLines = 1
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onOpenGithub,
+                    border = BorderStroke(1.dp, tokens.borderStrong),
+                    shape = RoundedCornerShape(9.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "[ GITHUB ]",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        color = tokens.textSecondary,
+                        maxLines = 1
+                    )
+                }
+                OutlinedButton(
+                    onClick = onOpenEcosystem,
+                    border = BorderStroke(1.dp, tokens.borderStrong),
+                    shape = RoundedCornerShape(9.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "[ ECOSYSTEM ]",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        color = tokens.textSecondary,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }

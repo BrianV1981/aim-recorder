@@ -33,7 +33,8 @@ import androidx.core.view.WindowCompat
 import com.aim.recorder.R
 
 /**
- * Exact 4 semantic themes ported from aim-connect V4 Emerald Matrix Design System.
+ * Exact 6 canonical semantic themes unified across aim-grammar, aim-connect V4,
+ * aim-mobile-backup, and aim-recorder.
  */
 enum class AimUiTheme(
     val key: String,
@@ -45,7 +46,7 @@ enum class AimUiTheme(
 ) {
     EMERALD(
         key = "emerald",
-        label = "Emerald",
+        label = "Emerald Matrix",
         subtitle = "Onyx · Neon Mint",
         swatchBg = Color(0xFF050505),
         swatchAccent = Color(0xFF00FFA3),
@@ -53,26 +54,42 @@ enum class AimUiTheme(
     ),
     OLED(
         key = "oled",
-        label = "OLED Black",
-        subtitle = "Pure Black · Mint",
+        label = "Pure OLED Black",
+        subtitle = "True Black · Mint",
         swatchBg = Color(0xFF000000),
         swatchAccent = Color(0xFF00FFA3),
         swatchSecondary = Color(0xFF00B8FF)
     ),
     LIGHT(
         key = "light",
-        label = "Clinical Light",
-        subtitle = "Slate · Forest",
+        label = "Daylight Crisp",
+        subtitle = "Bright · Forest",
         swatchBg = Color(0xFFF8FAFC),
         swatchAccent = Color(0xFF047857),
         swatchSecondary = Color(0xFF0369A1)
     ),
     NAVY(
         key = "navy",
-        label = "Tactical Navy",
-        subtitle = "Deep Blue · Ember",
+        label = "Classic AIM Navy",
+        subtitle = "Deep Navy · Ember",
         swatchBg = Color(0xFF050A14),
         swatchAccent = Color(0xFFFF5722),
+        swatchSecondary = Color(0xFF38BDF8)
+    ),
+    CYBER(
+        key = "cyber",
+        label = "Cyber Amethyst",
+        subtitle = "Violet · Neon Cyan",
+        swatchBg = Color(0xFF07050F),
+        swatchAccent = Color(0xFFA855F7),
+        swatchSecondary = Color(0xFF22D3EE)
+    ),
+    AMBER(
+        key = "amber",
+        label = "Tactical Amber",
+        subtitle = "Obsidian · Gold",
+        swatchBg = Color(0xFF090704),
+        swatchAccent = Color(0xFFF59E0B),
         swatchSecondary = Color(0xFF38BDF8)
     );
 
@@ -208,11 +225,63 @@ private val NavyTokens = AimThemeTokens(
     statusError = Color(0xFFEF4444)
 )
 
+private val CyberTokens = AimThemeTokens(
+    theme = AimUiTheme.CYBER,
+    isDark = true,
+    canvas = Color(0xFF07050F),
+    panel = Color(0xFF0D0918),
+    card = Color(0xFF120D22),
+    cardActive = Color(0x1FA855F7),
+    input = Color(0xFF0C0918),
+    consoleBg = Color(0xFF090613),
+    borderHairline = Color(0x33A855F7),
+    borderStrong = Color(0x6BA855F7),
+    accent = Color(0xFFA855F7),
+    accentSecondary = Color(0xFF22D3EE),
+    accentFg = Color(0xFFFFFFFF),
+    textPrimary = Color(0xFFF5F3FF),
+    textSecondary = Color(0xFFB4A9D1),
+    textMuted = Color(0xFF7C7299),
+    gridLine = Color(0x0CA855F7),
+    auroraPrimary = Color(0x29A855F7),
+    auroraSecondary = Color(0x0F22D3EE),
+    statusOnline = Color(0xFF34D399),
+    statusWarning = Color(0xFFF59E0B),
+    statusError = Color(0xFFF43F5E)
+)
+
+private val AmberTokens = AimThemeTokens(
+    theme = AimUiTheme.AMBER,
+    isDark = true,
+    canvas = Color(0xFF090704),
+    panel = Color(0xFF110D07),
+    card = Color(0xFF181208),
+    cardActive = Color(0x1AF59E0B),
+    input = Color(0xFF110D06),
+    consoleBg = Color(0xFF0D0A05),
+    borderHairline = Color(0x2EF59E0B),
+    borderStrong = Color(0x61F59E0B),
+    accent = Color(0xFFF59E0B),
+    accentSecondary = Color(0xFF38BDF8),
+    accentFg = Color(0xFF120B02),
+    textPrimary = Color(0xFFFEF3C7),
+    textSecondary = Color(0xFFCBB890),
+    textMuted = Color(0xFF8A7957),
+    gridLine = Color(0x0AF59E0B),
+    auroraPrimary = Color(0x21F59E0B),
+    auroraSecondary = Color(0x0A38BDF8),
+    statusOnline = Color(0xFF10B981),
+    statusWarning = Color(0xFFF59E0B),
+    statusError = Color(0xFFEF4444)
+)
+
 fun tokensFor(theme: AimUiTheme): AimThemeTokens = when (theme) {
     AimUiTheme.EMERALD -> EmeraldTokens
     AimUiTheme.OLED -> OledTokens
     AimUiTheme.LIGHT -> LightTokens
     AimUiTheme.NAVY -> NavyTokens
+    AimUiTheme.CYBER -> CyberTokens
+    AimUiTheme.AMBER -> AmberTokens
 }
 
 val LocalAimTokens = staticCompositionLocalOf { EmeraldTokens }

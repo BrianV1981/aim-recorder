@@ -1,5 +1,7 @@
 package com.aim.recorder.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,10 +42,12 @@ import com.aim.recorder.capture.RuleFilterMode
 import com.aim.recorder.storage.AudioCodecProfile
 import com.aim.recorder.storage.RecorderAppConfig
 import com.aim.recorder.storage.SidecarStorageContract
+import com.aim.recorder.ui.components.AimCoffeeSupportCard
 import com.aim.recorder.ui.components.AimGlassCard
 import com.aim.recorder.ui.components.AimInfoBubble
 import com.aim.recorder.ui.components.AimMonospacePill
 import com.aim.recorder.ui.components.AimSectionLabel
+import com.aim.recorder.ui.components.AimSovereignHeroCard
 import com.aim.recorder.ui.components.AimThemeSwatchGrid
 import com.aim.recorder.ui.theme.AimUiTheme
 import com.aim.recorder.ui.theme.InterFontFamily
@@ -365,7 +370,36 @@ private fun GuideAndThemeTab(
     appConfig: RecorderAppConfig,
     onConfigChanged: (RecorderAppConfig) -> Unit
 ) {
-    val tokens = LocalAimTokens.current
+    val context = LocalContext.current
+
+    val openUrl: (String) -> Unit = { url ->
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
+    }
+
+    AimSovereignHeroCard(
+        badgeText = "100% OPEN SOURCE · ZERO PAYWALLS",
+        subtitle = "Zero ads. Zero trackers. Single-APK Whisper-first call, VoIP, and field memo capture.",
+        triggerKey = appConfig.uiTheme
+    )
+
+    AimGlassCard {
+        AimSectionLabel(text = "Color Theme (6 Canonical A.I.M. Palettes)")
+        Spacer(modifier = Modifier.height(10.dp))
+        AimThemeSwatchGrid(
+            selectedTheme = AimUiTheme.fromKey(appConfig.uiTheme),
+            onSelect = { theme -> onConfigChanged(appConfig.copy(uiTheme = theme.key)) }
+        )
+    }
+
+    AimCoffeeSupportCard(
+        appTitleAndVersion = "A.I.M. RECORDER · v0.3.1 · MIT",
+        description = "Built in the open for sovereign personal infrastructure. Free forever with zero subscriptions — buy Brian a coffee to fuel the A.I.M. Ecosystem.",
+        onOpenCoffee = { openUrl("https://buymeacoffee.com/brianv1981") },
+        onOpenGithub = { openUrl("https://github.com/BrianV1981/aim-recorder") },
+        onOpenEcosystem = { openUrl("https://github.com/BrianV1981/aim-ecosystem") }
+    )
 
     AimGlassCard {
         AimSectionLabel(text = "Sovereign User Guide")
@@ -390,22 +424,6 @@ private fun GuideAndThemeTab(
         GuideBlock(
             title = "5. Field Voice Memos & Quick Tile",
             body = "Add the 'A.I.M. Memo' Quick Settings tile from Android's notification shade for 1-tap job-site estimates and car notes from any screen."
-        )
-    }
-
-    AimGlassCard {
-        AimSectionLabel(text = "Emerald Matrix Theme")
-        Spacer(modifier = Modifier.height(10.dp))
-        AimThemeSwatchGrid(
-            selectedTheme = AimUiTheme.fromKey(appConfig.uiTheme),
-            onSelect = { theme -> onConfigChanged(appConfig.copy(uiTheme = theme.key)) }
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = "A.I.M. Recorder v0.3.0 · MIT License · Zero Play Services",
-            fontFamily = JetBrainsMonoFamily,
-            fontSize = 10.sp,
-            color = tokens.textMuted
         )
     }
 }
