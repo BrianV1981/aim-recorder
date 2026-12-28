@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Emerald Matrix waveform bars + central studio mic capsule -->
+    <path
+        android:fillColor="#00FFA3"
+        android:pathData="M54,28c-4.97,0 -9,4.03 -9,9v17c0,4.97 4.03,9 9,9s9,-4.03 9,-9V37c0,-4.97 -4.03,-9 -9,-9z" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M37,52c0,9.39 7.61,17 17,17s17,-7.61 17,-17"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeColor="#00FFA3" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,69v10 M44,79h20"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeColor="#00FFA3" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M28,44v14 M80,44v14"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeColor="#00B8FF" />
+</vector>

@@ -1,10 +1,10 @@
 # J.O.S.H.U.A. Local OS & Worktrees
-joshua_os/
-aim
-aim.ps1
-aim.cmd
-workspace/
-archive/
+/joshua_os/
+/aim
+/aim.ps1
+/aim.cmd
+/workspace/
+/archive/
 
 # Android / Gradle
 *.iml
