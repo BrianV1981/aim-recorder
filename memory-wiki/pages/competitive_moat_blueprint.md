@@ -51,3 +51,15 @@ App Store competitors are structurally trapped by **three constraints** they can
 3. **Acoustic Handset Science (Empirical Calibration Wizard + Split Call/Memo DSP):** Nobody else benchmarks all 4 Android `AudioSource` pathways on the user's exact handset in 10 seconds and applies separate `-18 LUFS` cellular/VoIP AGC vs studio memo DSP.
 4. **Full Life-OS Pipeline (Not Just a Dead Audio Folder):** Recordings aren't orphaned MP3 files — they automatically interleave with your SMS/MMS/RCS history, daily calendar timeline, timestamped `[MM:SS]` bookmarks, job-site notes, and searchable personal RAG memory (`aim-calendar` / `aim-connect`).
 5. **Zero-Trust Privacy & Sovereign UX:** Zero ads, zero telemetry, zero Play Services, MIT-licensed open source, 6 canonical A.I.M. themes with Matrix scramble polish, and optional client-side AES-256-GCM encryption for any external cloud destination.
+
+---
+
+## 4. Codified S-Class Phased Roadmap (Live GitHub Issues)
+
+| Phase / Version | GitHub Issue | Core Paywall-Killer & Moat Scope |
+|---|---|---|
+| **`v0.4.0`** | [#1](https://github.com/BrianV1981/aim-recorder/issues/1) | **Instant Capture Triggers:** Pre-Roll "Audio Dashcam" RAM Buffer (`30s/60s/180s`), Shake-to-Mark haptic bookmarks, `1×1` & `4×1` Home Screen Widgets, and Public Automation Intent API (Bluetooth buttons, volume keys, Tasker/MacroDroid, Android Auto). |
+| **`v0.5.0`** | [#2](https://github.com/BrianV1981/aim-recorder/issues/2) | **Field Evidence & Studio Pro:** Opt-in GPS Geotagging (Schema `v2.1`), Timestamped Bookmark Photo Evidence Attachments, pure-JVM Silence Skipping VAD, External USB-C/BT Mic Routing, and Multi-Codec (`Opus` / `FLAC` alongside locked `AAC-LC 48k`). |
+| **`v0.6.0`** | [#3](https://github.com/BrianV1981/aim-recorder/issues/3) | **Zero-Trust Privacy Vault & Provenance:** `BiometricPrompt` App & Per-Recording Private Vault Lock, Cryptographic Provenance Hash Chain (`prev_sha256`), and optional standalone `SyncDestination` (WebDAV/S3 + AES-256-GCM). |
+| **`v0.7.0`** | [#4](https://github.com/BrianV1981/aim-recorder/issues/4) | **Wear OS Companion (`com.aim.recorder.wear`):** Galaxy Watch & Pixel Watch offline wrist memo recorder + Wear Tile + live phone-call Pause/+Mark/Stop wrist remote with automatic phone sync. |
+| **`v1.0.0`** | [#5](https://github.com/BrianV1981/aim-recorder/issues/5) | **Sovereign Public Launch:** Reproducible signed Release APK + `SHA256SUMS`, Obtainium & F-Droid metadata, and published Whisper/Pyannote A/B benchmark suite (`docs/BENCHMARKS.md`). |

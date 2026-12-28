@@ -1,103 +1,59 @@
 # A.I.M. Recorder (`aim-recorder`) — Engineering Handoff
 
-> **Updated:** 2026-12-28T10:20:00-05:00
-> **Updated by:** Antigravity (`0b42fcf7-b3a2-4b3c-8d04-85066e54c83c`, spawned from sibling `aim-mobile-backup`)
-> **Priority Mission:** Execute **Phase 1 (`v0.1.0`)** — Bootstrap Android Kotlin/Compose project (`com.aim.recorder`, Emerald Matrix V4 UI) + build and empirically unit-test pure-JVM DSP pipeline (`80 Hz HPF + Adaptive AGC + Soft Limiter`), `RecordingRulesEngine`, and `SidecarMetadataModels` (`AAC-LC .m4a @ 48 kbps` default)
+> **Updated:** 2026-12-28T13:55:00-05:00
+> **Updated by:** Antigravity (`3b2dd157-18b2-4fbb-b81f-a426ca91adc8`)
+> **Current Baseline:** **`v0.3.4`** (`e28e9d1` on `BrianV1981/aim-recorder` `main`, `42/42` pure-JVM unit tests green, `0` Kotlin warnings, GitHub Actions CI green on Run `52357137085`, installed live on Brian's Galaxy S23 `RFCW21FWELN`)
+> **Priority Mission:** Execute the codified **S-Class Sovereign Recorder Roadmap** — GitHub Issues **#1 (`v0.4.0`) → #2 (`v0.5.0`) → #3 (`v0.6.0`) → #4 (`v0.7.0`) → #5 (`v1.0.0`)**
 > **Operator:** Brian (`@BrianV1981`)
 
 ---
 
 ## 0. COMPLETED WORK (DO NOT REVISIT)
-| Session | Work | Status |
-|---------|------|--------|
-| `0b42fcf7` | Scaffolded `C:\Users\kingb\aim-recorder` with clean non-contributor J.O.S.H.U.A. OS install (`v1.8.0` shared MCP engine), `git init -b main`, MIT `LICENSE`, Android `.gitignore`, and `README.md` | ✅ RESOLVED |
-| `0b42fcf7` | Personalized `AGENTS.md` (`Operator: Brian`, Section `1b` `com.aim.recorder` identity & invariants, locked default codec **`AAC-LC .m4a @ 48 kbps`**) | ✅ RESOLVED |
-| `0b42fcf7` | Seeded complete `memory-wiki/` (`index.md`, `log.md`, `pages/architecture_and_build_plan.md`, `pages/apple_ios_and_ecosystem_strategy.md`), indexed LanceDB (`.\aim.ps1 index`), verified `.\aim.ps1 doctor`, and registered `aim-recorder` in A-Mail (`agy-desktop-sidecar`) | ✅ RESOLVED |
+| Version / SHA | Work | Status |
+|---|---|---|
+| `v0.1.0` (`2c4f57c`) | Published public `BrianV1981/aim-recorder`; scaffolded Android Kotlin/Compose (`compileSdk=36`, `minSdk=24`, JVM 17, pinned `fragment-ktx:1.8.6`, zero Play Services/ads) + pure-JVM DSP (`BiquadHighPassFilter`, `AdaptiveAgcProcessor`, `SoftClipLimiter`, `AudioDspPipeline`), `RecordingRulesEngine`, `SidecarMetadataModels` (`AAC-LC .m4a @ 48 kbps`), and `AudioCalibrationEngine` (`27/27` tests) | ✅ RESOLVED |
+| `v0.2.0` (`dd149ab`) | Shipped `AimCallListenerService` (`TYPE_WINDOW_STATE_CHANGED`, `canRetrieveWindowContent=false`), `TelephonyCallMonitor` (`TelephonyCallback` API 31+ / fallback), `RecordingForegroundService` (`microphone` with Pause/+Mark/Stop notification), hardware `AacM4aEncoder` (`48 kbps / 32 kHz`), atomic storage + `AimBackupHandshake`; live verified on Galaxy S23 (`dev-phone`) | ✅ RESOLVED |
+| `v0.3.0` (`30abf5c`) | Built 4-tab Emerald Matrix V4 UI (`Feed | Studio | Calibrate | Settings`), Recordings Feed with seekable player/bookmark jumps/inline notes, Voice Memo Studio + `FieldMemoTileService` Quick Settings Tile, live 10s Audio Calibration Wizard, `VoipCallDetector`, post-hangup `CallLog` caller-ID enrichment, and `docs/USER_GUIDE.md` + offline User Guide | ✅ RESOLVED |
+| Ecosystem Sync | Coordinated via A-Mail with `aim-mobile-backup v0.5.4` (`9e34b6c`, sideloaded on S23) & `aim-calendar` (`ecc019d`, Issue #44, live `:8765/:8766`). Field A/B proved memos ranked #1 (`-27.9 dB`) and normalized cellular `.m4a` beat TalkerACR (`369` vs `327` and `41` vs `36` diarized words) | ✅ RESOLVED |
+| `v0.3.1`–`v0.3.4` (`d27723f`, `a2c8fbb`, `6e9537f`, `839e2ba`, `e28e9d1`) | Unified 6 canonical `aim-grammar` themes + `AimMatrixScramble` + Sovereign Hero + Buy Me a Coffee (`v0.3.1`), added GitHub Actions CI (`a2c8fbb`, Run `52357137085` green), added dedicated `-18 LUFS` Cellular/VoIP AGC (`+28 dB`, `-64 dB` gate, `3 ms/180 ms`, `0.89` ceiling) + 3s post-hangup caller-ID (`v0.3.2`), wired press-any-button Matrix scramble (`v0.3.3`), fixed `Save` button wrapping + added Bookmark Edit/Nudge/Remove controls (`v0.3.4`, `42/42` tests, `0` warnings, live on S23), and dispatched UI overhaul A-Mail (`20261228T185045029050Z_d5d60ddf`) to `aim-mobile-backup` | ✅ RESOLVED |
+| Roadmap | Published Competitive Paywall Audit & Sovereign Moat Blueprint (`memory-wiki/pages/competitive_moat_blueprint.md`) and opened GitHub Issues **#1 → #5** on `BrianV1981/aim-recorder` | ✅ RESOLVED |
 
 ---
 
-## 1. PROJECT IDENTITY
-**A.I.M. Recorder** (`C:\Users\kingb\aim-recorder`, package `com.aim.recorder`, MIT License) is a sovereign, zero-ad, zero-paywall, single-APK Android 14/15 **Call, VoIP, and Field Voice Memo Recorder** designed to replace Talker ACR (which requires a split 2-app Helper hack, bundles `AD_ID` / `ACCESS_ADSERVICES_*` / `BILLING` permissions, and defaults to narrowband 8 kHz `.amr`).
-
-- **Locked Default Codec:** **`AAC-LC (.m4a, 48 kbps)`** (32 kHz mono, hardware-accelerated `MediaCodec` + `MediaMuxer`), with optional `Opus (.ogg, 24 kbps)` and legacy `.amr` compatibility toggles.
-- **Canonical Output Path:** `/storage/emulated/0/Documents/AIMRecorder/All/` + `.props/<stem>.json` (Schema `v2` including `bookmarks[]` and `sha256`), designed for zero-lock-in playback and seamless auto-discovery by sibling [`aim-mobile-backup`](https://github.com/BrianV1981/aim-mobile-backup) (`C:\Users\kingb\aim-mobile-backup`, currently `v0.5.3`) into [`aim-calendar`](https://github.com/BrianV1981/aim-calendar).
-- **UI System:** Port `aim-connect` V4 Emerald Matrix 4-theme design system directly from `C:\Users\kingb\aim-mobile-backup\app\src\main\java\com\example\smsbackuprestore\ui\theme\Theme.kt` and `AimComponents.kt` (offline `Inter` + `JetBrains Mono` `.ttf` fonts).
-
-### Your Knowledge Base
-- `.\memory-wiki\index.md`
-- `.\memory-wiki\pages\architecture_and_build_plan.md`
-- `.\memory-wiki\pages\apple_ios_and_ecosystem_strategy.md`
-- `.\AGENTS.md`
+## 1. PROJECT IDENTITY & LIVE STATE
+- **Repo:** `https://github.com/BrianV1981/aim-recorder` (`C:\Users\kingb\aim-recorder`, package `com.aim.recorder`, MIT License)
+- **Locked Default Codec:** **`AAC-LC (.m4a, 48 kbps, 32 kHz mono)`** with split DSP profiles:
+  - Cellular / VoIP Calls: `-18 LUFS` target, `+28 dB` max AGC (`14..34 dB`), `-64 dBFS` noise gate, `3 ms` attack / `180 ms` release, `0.89` limiter ceiling.
+  - Field Voice Memos: Crisp studio profile (`+14 dB` max AGC, `-48 dBFS` gate — untouched #1 winner).
+- **Canonical Storage:** `/storage/emulated/0/Documents/AIMRecorder/All/` + `.props/<stem>.json` (Schema `v2.0` + TalkerACR aliases) → instant broadcast `com.aim.recorder.ACTION_RECORDING_FINALIZED` to `com.aim.mobilebackup`.
+- **Staged Latest APK:** `C:\Users\kingb\aim-recorder\app\build\outputs\apk\debug\aim-recorder-v0.3.4-debug.apk`
 
 ---
 
-## 2. YOUR MISSION: EXECUTE PHASED BUILD PLAN (PHASE 1 → PHASE 5)
+## 2. EXECUTION QUEUE — CODIFIED S-CLASS ROADMAP (ISSUES #1 → #5)
 
-### Execution Queue (in order)
-
-#### 1️⃣ Phase 1 (`v0.1.0`) — Android Project Scaffold + Pure-JVM DSP, Rules & Metadata Engine (TDD)
-1. Optionally create GitHub repo `BrianV1981/aim-recorder` (`gh repo create`) if Brian confirms, or run local-only GitOps worktree (`.\aim.ps1 fix phase-1`).
-2. Scaffold clean Gradle Kotlin/Compose Android project (`applicationId = "com.aim.recorder"`, `compileSdk = 36`, `minSdk = 24`, `targetSdk = 36`, JVM 17, pinned `androidx.fragment:fragment-ktx:1.8.6`, zero Google Play Services, zero ad SDKs). Port Emerald Matrix V4 `Theme.kt`, `AimComponents.kt`, and offline `Inter` + `JetBrains Mono` fonts from `C:\Users\kingb\aim-mobile-backup`.
-3. Build & TDD pure-JVM modules under `com.aim.recorder`:
-   - `dsp/BiquadHighPassFilter.kt` (80 Hz Butterworth HPF)
-   - `dsp/AdaptiveAgcProcessor.kt` (noise-gated fast-attack `5 ms` / smooth-release `250 ms` AGC lifting quiet far-end earpiece audio `+6..+20 dB`)
-   - `dsp/SoftClipLimiter.kt` (`tanh` soft limiter)
-   - `dsp/AudioDspPipeline.kt` (frame processor + RMS dB waveform meter)
-   - `capture/RecordingRulesEngine.kt` (Allowlist/Blocklist, min-duration discard, cellular/VoIP toggles)
-   - `storage/SidecarMetadataModels.kt` (Schema `v2` `.props/*.json` with `bookmarks[]`, `sha256`, TalkerACR-compatible fields)
-   - `calibration/AudioCalibrationEngine.kt` (SNR & clipping analyzer)
-4. Verify `.\gradlew.bat testDebugUnitTest assembleDebug --console=plain` (0 failures, 0 Kotlin warnings) and promote.
-
-#### 2️⃣ Phase 2 (`v0.2.0`) — Live Call Capture, `AimCallListenerService` & `.m4a` (`48 kbps`) Encoder
-1. Implement `AimCallListenerService` (`AccessibilityService`, minimal `TYPE_WINDOW_STATE_CHANGED`), `TelephonyCallMonitor` (`TelephonyCallback` API 31+ + fallback), `RecordingForegroundService` (`foregroundServiceType="microphone"` with Pause/Bookmark/Stop notification actions), and hardware-accelerated `AacM4aEncoder` (`48 kbps` AAC-LC default) + atomic `/sdcard/Documents/AIMRecorder/All/` + `.props/*.json` writer.
-2. Live-test on Brian's Samsung Galaxy S23 (`dev-phone`, Wireless ADB), verify single-command ADB accessibility activation (`settings put secure enabled_accessibility_services com.aim.recorder/.capture.AimCallListenerService`), and A/B test Whisper transcription quality vs. Talker ACR `.amr`.
-
-#### 3️⃣ Phase 3 (`v0.3.0`) — Field Voice Memo Studio, Live Bookmarks, VoIP & Calibration Wizard
-1. Build **Recordings Feed** (waveform player, bookmark jump markers, search, inline notes), **Voice Memo Studio** (1-tap field memo + Quick Settings Tile), floating in-call Pause/Bookmark pill, VoIP call detection (WhatsApp/Signal/Teams/Zoom/Telegram/Meet), and the **30-second Audio Calibration Wizard**.
-
-#### 4️⃣ Phase 4 (`v0.4.0`) — `aim-mobile-backup` Seamless Handshake & `aim-calendar` Bookmark Ingestion
-1. Coordinate via A-Mail with `aim-mobile-backup` (`v0.6.0`) to auto-discover `Documents/AIMRecorder/All` + listen for instant-finish broadcast/URI triggers, and with `aim-calendar` to render `bookmarks[]` inside Daily Notes.
-
-#### 5️⃣ Phase 5 (`v0.5.0`) — Optional Standalone `SyncDestination` Export & Public Release
-1. Optional standalone destination export (WebDAV / S3 / Cloud PKCE + AES-256-GCM) + signed GitHub Releases + Obtainium / F-Droid metadata.
+1. **Issue #1 (`v0.4.0`) — Instant Capture Triggers:** https://github.com/BrianV1981/aim-recorder/issues/1
+   - Pure-JVM `PreRollRingBuffer` (`30s / 60s / 180s` circular RAM Audio Dashcam) + `ShakeToMarkDetector` (haptic bookmarks) + `1×1` & `4×1` Home Screen Widgets + Public Automation Intent API (Bluetooth/Flic/volume buttons, Tasker/MacroDroid, Android Auto voice triggers).
+2. **Issue #2 (`v0.5.0`) — Field Evidence & Studio Pro:** https://github.com/BrianV1981/aim-recorder/issues/2
+   - Opt-in GPS Geotagging (Schema `v2.1`), Timestamped Bookmark Photo Evidence Attachments, pure-JVM `SilenceSkipVadProcessor`, External USB-C/Bluetooth Mic Routing (`AudioDeviceInfo`), and Multi-Codec (`Opus .ogg` / lossless `FLAC`).
+3. **Issue #3 (`v0.6.0`) — Zero-Trust Privacy Vault & Cryptographic Provenance:** https://github.com/BrianV1981/aim-recorder/issues/3
+   - Local `BiometricPrompt` App & Per-Recording Private Vault Lock, tamper-evident `ProvenanceChainLedger` (`prev_sha256`), and optional standalone `SyncDestination` export (WebDAV / S3 + AES-256-GCM).
+4. **Issue #4 (`v0.7.0`) — Wear OS Companion (`com.aim.recorder.wear`):** https://github.com/BrianV1981/aim-recorder/issues/4
+   - Galaxy Watch / Pixel Watch offline wrist memo recorder + Wear Tile + live phone-call Pause/+Mark/Stop remote synced over Wear DataLayer.
+5. **Issue #5 (`v1.0.0`) — Sovereign Public Launch:** https://github.com/BrianV1981/aim-recorder/issues/5
+   - Signed Release APK workflow + `SHA256SUMS`, Obtainium & F-Droid `fastlane` metadata, and published Whisper/Pyannote benchmark suite (`docs/BENCHMARKS.md`).
 
 ---
 
-## 3. HARDWARE & ECOSYSTEM CONTEXT (LIVE `2026-12-28`)
-- **Sibling Repo (`aim-mobile-backup`):** `C:\Users\kingb\aim-mobile-backup`, `v0.5.3` (`51/51` unit tests green, `0` warnings) installed on BOTH Brian's Galaxy S23 (`dev-phone`, `SM_S911U`, `adb-RFCW21FWELN-ixSaAN`) and Brian's wife's Galaxy S23 (`prod-primary`, `SM_S911U`, `adb-RFCW20HDZ9W-Eha9wu`).
-- **Sibling Repo (`aim-calendar`):** Running in WSL2 (`aim-receiver.service` on `192.168.4.20:8765`, Hyper-V firewall TCP 8765 open).
-- **Android SDK on Windows 11:** `$env:LOCALAPPDATA\Android\Sdk` (always set `$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"` before running `.\gradlew.bat` in worktrees!).
+## 3. CRITICAL TRAPS & HARDWARE RULES
+1. **Wireless ADB on Windows 11:** Always set `$env:ADB_MDNS_OPENSCREEN = "1"; & $adb start-server; Start-Sleep -Seconds 3` inside the same PowerShell session to discover Brian's Galaxy S23 (`dev-phone`, `RFCW21FWELN`). **NEVER** touch `prod-primary` (`RFCW20HDZ9W`).
+2. **Preserve Existing Accessibility Services:** Never overwrite `enabled_accessibility_services` blindly — always read and append `com.aim.recorder/.capture.AimCallListenerService`.
+3. **Windows Worktrees & Gradle:** Always set `$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"`, stop Gradle daemon (`.\gradlew.bat --stop`) before `..\..\aim.ps1 promote`, stage files surgically (never `git add .`), and never put `/*` inside Kotlin KDoc.
+4. **Pinned `fragment-ktx:1.8.6`:** Never drop when adding `androidx.biometric:biometric:1.1.0` in Issue #3.
+5. **No-Wrap Buttons:** Always use `AimMatrixButton` / `AimMatrixOutlinedButton` (`softWrap = false`) and give sibling `Row` text `Modifier.weight(1f)`.
 
 ---
 
-## 4. CRITICAL TRAPS & WARNINGS
-> **⚠️ OPERATIONAL WARNINGS (INHERITED FROM `aim-mobile-backup` FIELD LESSONS)**
-> 1. **PIN `androidx.fragment:fragment-ktx:1.8.6`:** If `androidx.biometric:biometric:1.1.0` is used, never omit `fragment-ktx:1.8.6` or Compose `rememberLauncherForActivityResult` crashes with `Can only use lower 16 bits for requestCode`.
-> 2. **NO `/*` INSIDE KOTLIN KDOC:** Writing `.props/*.json` inside `/** ... */` opens a nested Kotlin block comment and breaks compilation.
-> 3. **NON-ROOT BLUETOOTH LIMITATION:** Document clearly via `ⓘ` info bubbles that non-root Android restricts two-way Bluetooth SCO call recording.
-> 4. **WINDOWS WORKTREE & POWERSHELL TRAPS:** Set `$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"`, stop Gradle daemon (`.\gradlew.bat --stop`) before `promote`, NEVER invoke bare `python3` on Windows (`rc=9009` stub — use `.\aim.ps1`), and NEVER edit `.kt` files via PowerShell double-quoted here-strings.
-> 5. **NEVER TOUCH `prod-primary` (WIFE'S S23) DURING DEV TESTING:** Test all `aim-recorder` dev builds exclusively on Brian's S23 (`dev-phone`, `RFCW21FWELN`) until field-proven.
-
----
-
-## 5. KEY PATHS
-- **Project Root:** `C:\Users\kingb\aim-recorder`
-- **Constitution:** `.\AGENTS.md`
-- **J.O.S.H.U.A. CLI Launcher:** `.\aim.ps1`
-- **Memory Wiki:** `.\memory-wiki\index.md`, `.\memory-wiki\pages\architecture_and_build_plan.md`, `.\memory-wiki\pages\apple_ios_and_ecosystem_strategy.md`
-- **Reference Emerald Matrix UI & Fonts (Sibling Repo):** `C:\Users\kingb\aim-mobile-backup\app\src\main\java\com\example\smsbackuprestore\ui\theme\Theme.kt`, `AimComponents.kt`, and `app\src\main\res\font\`
-
----
-
-## 6. OPERATOR PREFERENCES
-- **Direct, concise, zero fluff.** End every response with the mandatory `🔊` Spoken Summary block (`AGENTS.md` §1).
-- **YOLO Restraint Mandate:** Answer Inquiries and STOP; never mutate code unprompted.
-- **Strict GitOps Worktrees (`.\aim.ps1 fix <id>` → TDD → `..\..\aim.ps1 promote`)** with surgical `git add <file>` staging (`memory-wiki/` and `HANDOFF.md` commit directly to `main`).
-- **Wireless ADB Installs:** Push versioned APKs straight to Brian's S23 (`RFCW21FWELN`) via `adb install -r`.
-
----
-
-## 7. IMMEDIATE NEXT STEPS
-1. Run `.\aim.ps1 doctor`, `git status -sb`, and `aim-mail check aim-recorder --json`.
-2. Read `memory-wiki/pages/architecture_and_build_plan.md`.
-3. Confirm with Operator Brian whether to create the GitHub repo `BrianV1981/aim-recorder` first and immediately launch **Phase 1 (`v0.1.0`)** (Android Gradle/Compose scaffold + pure-JVM DSP pipeline, `RecordingRulesEngine`, and `SidecarMetadataModels` with unit tests).
+## 4. IMMEDIATE NEXT STEPS
+1. Check `aim-mail check aim-recorder --json` (verify `aim-mobile-backup`'s reply to UI overhaul dispatch `20261228T185045029050Z_d5d60ddf`).
+2. Confirm with Operator Brian to launch **Issue #1 (`v0.4.0`: `.\aim.ps1 fix 1`)** — Pre-Roll Audio Dashcam RAM Buffer, Shake-to-Mark, Home Screen Widgets, and Public Automation Intent API.
