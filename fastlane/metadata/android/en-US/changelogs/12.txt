@@ -1,0 +1,7 @@
+v1.0.0 — Sovereign Public Launch
+- Complete S-Class Sovereign Recorder release uniting all five roadmap milestones with zero paywalls, zero ads, and zero Google Play Services.
+- Instant Capture Triggers: 30s/60s/180s Pre-Roll Audio Dashcam RAM buffer, Shake-to-Mark haptic bookmarks, 1x1 & 4x1 6-theme Home Screen Widgets, and Public Automation Intent API.
+- Field Evidence & Studio Pro: Opt-in one-shot GPS geotagging (Schema v2.1), timestamped bookmark photo attachments (.props/media/*.jpg), pure-JVM Silence Skipping VAD, USB-C/BT mic routing, and AAC-LC / Opus / RFC 9639 lossless FLAC codecs.
+- Zero-Trust Privacy Vault & Cryptographic Provenance: Local BiometricPrompt app & vault lock, SHA-256 hash-chain provenance ledger + integrity verifier, and optional encrypted WebDAV/S3 standalone sync.
+- Wear OS Companion (com.aim.recorder.wear): Offline wrist memo recorder, ProtoLayout Quick Tile, live phone-call remote, and FOSS Bluetooth RFCOMM sync.
+- Reproducible release pipeline with SHA256SUMS, Obtainium configs, F-Droid fastlane metadata, and published Whisper/Pyannote A/B benchmarks.

@@ -1,0 +1,10 @@
+A.I.M. Recorder is an open-source, MIT-licensed, zero-ad, zero-paywall, single-APK Android call, VoIP, and field voice memo recorder engineered for Whisper speech transcription, speaker diarization, and sovereign personal infrastructure.
+
+Key Features:
+- Single-APK Native Call & VoIP Capture: No Play Store split-Helper APK hack, zero AD_ID, zero billing, zero Google Play Services. Minimal AccessibilityService uses TYPE_WINDOW_STATE_CHANGED only (never reads screen text or passwords).
+- Whisper-First Real-Time DSP: Pure-Kotlin 80 Hz Butterworth High-Pass Filter, split noise-gated Adaptive AGC (-18 LUFS cellular/VoIP profile + crisp studio memo profile), and smooth tanh Soft-Clip Limiter.
+- Multi-Codec Pro Audio: Locked default AAC-LC (.m4a @ 48 kbps / 32 kHz), optional Opus (.ogg @ 24 kbps / 48 kHz), and pure-Kotlin RFC 9639 lossless FLAC (.flac).
+- Instant Capture Triggers: Pre-Roll "Audio Dashcam" circular PCM-16 RAM buffer (30s/60s/180s with zero flash wear until Save), Shake-to-Mark haptic bookmarks, 1x1 & 4x1 6-theme Home Screen Widgets, Quick Settings Tile, and Public Automation Intent API (Tasker, MacroDroid, Bluetooth buttons, Android Auto).
+- Field Evidence & Studio Pro: Opt-in one-shot GPS geotagging (Schema v2.1, zero idle tracking), timestamped job-site photo evidence attachments (.props/media/*.jpg), pure-JVM Silence Skipping VAD, and USB-C/Bluetooth external mic routing for field memos.
+- Zero-Trust Privacy Vault & Provenance: Local BiometricPrompt app & per-recording Private Vault lock, tamper-evident SHA-256 provenance hash chain with in-app integrity verifier, and optional standalone WebDAV/S3 export with client-side AES-256-GCM encryption.
+- Open Storage & Wear OS Companion: Atomic recordings + .props/*.json sidecars in Documents/AIMRecorder/All/ with instant broadcast handshake to aim-mobile-backup and a 100% FOSS Wear OS companion app (com.aim.recorder.wear) over Bluetooth RFCOMM.

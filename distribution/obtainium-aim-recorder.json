@@ -1,0 +1,8 @@
+{
+  "id": "com.aim.recorder",
+  "url": "https://github.com/BrianV1981/aim-recorder",
+  "author": "BrianV1981",
+  "name": "A.I.M. Recorder",
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"\",\"filterReleaseNotesByRegEx\":\"\",\"matchGroupToUse\":\"\",\"apkFilterRegEx\":\"^aim-recorder-v.*\\\\.apk$\",\"invertAPKFilter\":false,\"autoApkFilterByArch\":true,\"appName\":\"A.I.M. Recorder\",\"exemptFromBackgroundUpdates\":false,\"skipUpdateNotifications\":false,\"about\":\"Open-source, zero-paywall, single-APK Android call, VoIP, and field voice memo recorder.\"}"
+}

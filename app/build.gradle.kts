@@ -12,13 +12,32 @@ android {
         applicationId = "com.aim.recorder"
         minSdk = 24
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.7.0"
+        versionCode = 12
+        versionName = "1.0.0"
+    }
+
+    // Reproducible F-Droid compliance: exclude Google Play encrypted dependency block.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    val releaseKeystorePath = System.getenv("AIM_KEYSTORE_PATH")
+    if (!releaseKeystorePath.isNullOrBlank() && file(releaseKeystorePath).exists()) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = System.getenv("AIM_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("AIM_KEY_ALIAS")
+                keyPassword = System.getenv("AIM_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
