@@ -1,9 +1,9 @@
 # A.I.M. Recorder (`aim-recorder`) — Engineering Handoff
 
-> **Updated:** 2026-12-28T14:30:00-05:00
+> **Updated:** 2026-12-28T14:46:00-05:00
 > **Updated by:** Antigravity (`f1fc5baf-f0f2-4a4b-a286-69c4b2c3230d`)
-> **Current Baseline:** **`v0.4.0`** (`35c1f5a` on `BrianV1981/aim-recorder` `main`, `53/53` pure-JVM unit tests green, `0` Kotlin warnings, GitHub Actions CI green on Run `52368641053`, installed & live-verified on Brian's Galaxy S23 `RFCW21FWELN`)
-> **Priority Mission:** Execute **Issue #2 (`v0.5.0`: Field Evidence & Studio Pro)** of the codified S-Class Sovereign Recorder Roadmap (**Issues #2 → #5**) — **and perform a mandatory `/aim-handoff` immediately after completing each phase/issue**
+> **Current Baseline:** **`v0.5.0`** (`4ce5749` on `BrianV1981/aim-recorder` `main`, `58/58` pure-JVM unit tests green, `0` Kotlin warnings, GitHub Actions CI green on Run `52371267703`, installed & live-verified on Brian's Galaxy S23 `RFCW21FWELN`)
+> **Priority Mission:** Execute **Issue #3 (`v0.6.0`: Zero-Trust Privacy Vault & Cryptographic Provenance)** of the codified S-Class Sovereign Recorder Roadmap (**Issues #3 → #5**) — **and perform a mandatory `/aim-handoff` immediately after completing each phase/issue**
 > **Operator:** Brian (`@BrianV1981`)
 
 ---
@@ -19,6 +19,7 @@
 | `3b2dd157` / `v0.3.1`–`v0.3.4` (`d27723f`, `a2c8fbb`, `6e9537f`, `839e2ba`, `e28e9d1`) | Unified 6 canonical `aim-grammar` themes + `AimMatrixScramble` + Sovereign Hero + Buy Me a Coffee (`v0.3.1`), added GitHub Actions CI (`a2c8fbb`, Run `52357137085` green), added dedicated `-18 LUFS` Cellular/VoIP AGC (`+28 dB`, `-64 dB` gate, `3 ms/180 ms`, `0.89` ceiling) + 3s post-hangup caller-ID (`v0.3.2`), wired press-any-button Matrix scramble (`v0.3.3`), fixed `Save` button wrapping + added inline Bookmark Edit/Nudge/Remove controls (`v0.3.4`, `42/42` tests, `0` warnings, live on S23), and synced `aim-mobile-backup v0.5.8` to 100% tactile UI parity | ✅ RESOLVED |
 | `3b2dd157` / S-Class Roadmap (`4e0071c`, `443c243`) | Published Competitive Paywall Audit & Sovereign Moat Blueprint (`memory-wiki/pages/competitive_moat_blueprint.md`) and opened codified GitHub Issues **#1 (`v0.4.0`) → #5 (`v1.0.0`)** on `BrianV1981/aim-recorder` | ✅ RESOLVED |
 | `f1fc5baf` / `v0.4.0` (`8f51bcd`, `35c1f5a`) | Closed **Issue #1** — shipped pure-JVM `PreRollRingBuffer` (`30s/60s/180s` circular PCM-16 RAM buffer + live flush & call preemption), `ShakeToMarkDetector` (`Sensitive/Balanced/Firm` + `1.8s` debounce + `45 ms` haptic pulse), `1×1` & `4×1` 6-theme Home Screen Widgets (`AimRecorderWidgetProvider`), Public Automation Intent API (`AutomationIntentContract` / `AutomationIntentReceiver` + Tasker/MacroDroid/Android Auto recipes in `docs/USER_GUIDE.md`); `53/53` tests, `0` warnings, CI green (`52368641053`), live E2E verified on S23 (`RFCW21FWELN`) | ✅ RESOLVED |
+| `f1fc5baf` / `v0.5.0` (`4ce5749`) | Closed **Issue #2** — shipped Schema `v2.1` opt-in one-shot GPS geotagging (`OneShotLocationResolver`, zero Play Services), timestamped bookmark photo evidence attachments (`.props/media/*.jpg`, `BookmarkPhotoHelper` + scoped `FileProvider` in Studio & Feed with thumbnails/preview), pure-JVM `SilenceSkipVadProcessor` (`100 ms` lead-in + `600 ms` hangover), `AudioInputRouter` (`USB-C / BT / Built-in` Field Memo routing), and Multi-Codec (`OpusOggEncoder` + pure-JVM RFC 9639 lossless `FlacEncoder`); `58/58` tests, `0` warnings, CI green (`52371267703`), A-Mail synced to `aim-mobile-backup` & `aim-calendar`, live on S23 (`RFCW21FWELN`) | ✅ RESOLVED |
 
 ---
 
@@ -47,44 +48,37 @@
 
 ### Execution Queue (in order — 1 phase per session → `/aim-handoff`)
 
-#### 1️⃣ Issue #2 (`v0.5.0`) — Field Evidence & Studio Pro (NEXT UP)
-- **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/2
-- **Problem:** Field contractors, journalists, and studio power users currently lack geotagged `.props` sidecars, timestamped job-site photo attachments linked to bookmarks, dead-air Silence Skipping VAD for long walkthroughs/lectures, explicit USB-C/Bluetooth external mic selection, and optional Opus/FLAC codecs (all paywalled across Cube ACR, Easy Voice Recorder Pro, Hi-Q MP3, and Voice Record Pro).
-- **Fix:** Inside `.\aim.ps1 fix 2`:
-  1. **Opt-In GPS Geotagging (Schema `v2.1`):** Backwards-compatible `location: {lat, lon, accuracy_m, label}` captured strictly one-shot at recording start (zero background GPS tracking when idle; opt-in toggle in Settings → Capture).
-  2. **Timestamped Bookmark Photo Evidence Attachments:** Capture/attach photos mid-memo or in Feed stored atomically in `.props/media/<stem>_<offset_ms>.jpg` and linked in `bookmarks[].attachment`; coordinate via A-Mail with `aim-mobile-backup` and `aim-calendar` so `.props/media/*.jpg` ships in Delta ZIP and embeds into Daily Notes.
-  3. **Pure-JVM Silence Skipping (`SilenceSkipVadProcessor.kt`):** Optional RMS dB VAD with configurable threshold, hangover tail, and pre-speech lead-in buffer so long memos/lectures trim dead air without clipping word onsets.
-  4. **External USB-C / Bluetooth Mic Routing & Multi-Codec Pro Modes:** Explicit `AudioDeviceInfo` input selector (`Built-in Mic`, `USB-C External Mic`, `Bluetooth HFP Mic` for field memos) + optional `OpusOggEncoder` (`.ogg @ 24 kbps`) and lossless `FlacEncoder` (`.flac`) alongside the locked default `AAC-LC (.m4a @ 48 kbps)`.
-  5. Bump to `v0.5.0` (including `SidecarMetadataV2.RECORDER_VERSION`!), verify 0 warnings & CI green, promote, close Issue #2, install & live-verify on S23 (`RFCW21FWELN`), and **execute `/aim-handoff`**.
-- **Key files:** `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\storage\SidecarMetadataModels.kt`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\dsp\`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\codec\`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\capture\RecordingForegroundService.kt`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\ui\screens\`
-
-#### 2️⃣ Issue #3 (`v0.6.0`) — Zero-Trust Privacy Vault & Cryptographic Provenance
+#### 1️⃣ Issue #3 (`v0.6.0`) — Zero-Trust Privacy Vault & Cryptographic Provenance (NEXT UP)
 - **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/3
-- Local `BiometricPrompt` App & Per-Recording Private Vault Lock (keep `fragment-ktx:1.8.6` pinned!), tamper-evident `ProvenanceChainLedger` (`prev_sha256`), and optional standalone `SyncDestination` export (WebDAV / S3 + AES-256-GCM). Finish → **execute `/aim-handoff`**.
+- **Problem:** Cube ACR and Talker ACR Plus lock app/PIN protection behind paid subscriptions, and no mainstream Android recorder offers verifiable cryptographic provenance hash-chaining or zero-trust encrypted standalone cloud export without Google Play Services.
+- **Fix:** Inside `.\aim.ps1 fix 3`:
+  1. **Biometric / Device-Credential App & Private Vault Lock:** Add `androidx.biometric:biometric:1.1.0` (keep `androidx.fragment:fragment-ktx:1.8.6` pinned!), gate app unlock when enabled, and add per-recording **Private Vault** flag (`vault_locked: Boolean`) in sidecar + `VaultFilterPolicy` hiding vault entries behind biometric auth and excluding them from automatic external sync broadcasts unless explicitly opted in.
+  2. **Pure-JVM Cryptographic Provenance Hash Chain (`ProvenanceChainLedger.kt`):** Chain each recording's `sha256` with `prev_sha256`, UTC ISO timestamp, and monotonic sequence index (`chain_seq`, `prev_sha256`, `chain_hash`) inside `.props/*.json` + an in-app chain integrity verifier (`Verify Provenance Chain` in Settings/Feed) that flags any tampered audio or metadata!
+  3. **Optional Standalone `SyncDestination` Export (`AesGcmEnvelope.kt` + WebDAV / S3-Compatible):** Pure-JVM `AesGcmEnvelope` (`AES-256-GCM` with PBKDF2-HMAC-SHA256 passphrase key derivation + random 12-byte IV & 16-byte salt) + pluggable `SyncDestination` interface (`WebDavSyncDestination`, `S3CompatibleSyncDestination` via `HttpURLConnection` — zero bloated AWS SDK or Play Services!) for standalone open-source users who run `aim-recorder` without `aim-mobile-backup`.
+  4. Bump all 4 version strings (`app/build.gradle.kts` `versionCode=10` / `versionName="0.6.0"`, `MainActivity.kt`, `SettingsScreen.kt`, `SidecarMetadataV2.RECORDER_VERSION`), verify 0 warnings & CI green, promote, close Issue #3, install & verify on S23 (`RFCW21FWELN`), and **execute `/aim-handoff`**.
+- **Key files:** `C:\Users\kingb\aim-recorder\gradle\libs.versions.toml`, `C:\Users\kingb\aim-recorder\app\build.gradle.kts`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\security\`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\storage\`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\ui\screens\`
 
-#### 3️⃣ Issue #4 (`v0.7.0`) — Wear OS Companion (`com.aim.recorder.wear`)
+#### 2️⃣ Issue #4 (`v0.7.0`) — Wear OS Companion (`com.aim.recorder.wear`)
 - **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/4
 - Multi-module `:wear` companion for Galaxy Watch & Pixel Watch: offline wrist memo recorder + Wear Tile + live phone-call Pause/+Mark/Stop wrist remote synced via Wear DataLayer. Finish → **execute `/aim-handoff`**.
 
-#### 4️⃣ Issue #5 (`v1.0.0`) — Sovereign Public Launch
+#### 3️⃣ Issue #5 (`v1.0.0`) — Sovereign Public Launch
 - **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/5
 - Reproducible signed Release APK workflow + `SHA256SUMS`, Obtainium & F-Droid `fastlane` metadata, and published Whisper/Pyannote benchmark suite (`docs/BENCHMARKS.md`). Finish → **execute `/aim-handoff`**.
 
 ---
 
-## 3. DETAILED ANALYSIS / BREAKDOWN (FOR NEXT PHASE: ISSUE #2 `v0.5.0`)
-1. **Schema `v2.1` Opt-In Geotagging & Bookmark Photo Attachments (`SidecarMetadataModels.kt`):**
-   - Keep `schemaVersion` backwards-compatible (`v2.0` readers already use `ignoreUnknownKeys = true`); add nullable `location: RecordingLocation? = null` (`lat`, `lon`, `accuracyM`, `label`) on `SidecarMetadataV2` and nullable `attachment: String? = null` (relative path like `.props/media/<stem>_<offset_ms>.jpg`) on `RecordingBookmark`.
-   - Use Android's native `LocationManager` (`ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION`, zero Google Play Services `FusedLocationProvider`!) strictly one-shot (`getCurrentLocation` on API 30+ / `getLastKnownLocation` fallback) ONLY when the opt-in setting is enabled and a recording starts.
-   - For bookmark photos, use `ActivityResultContracts.TakePicture` (via `FileProvider` temp file) or `PickVisualMedia`, resize/compress cleanly to JPEG (`<= 1600px`, quality 85), and save atomically into `.props/media/<stem>_<offset_ms>.jpg`.
-2. **Pure-JVM Silence Skipping VAD (`SilenceSkipVadProcessor.kt`):**
-   - Pure-JVM frame classifier (`zero android.* imports`) with configurable `silenceThresholdDb` (default `-44 dBFS`), `hangoverMs` (default `600 ms` so trailing syllables/breaths are never chopped), and a tiny `preSpeechLeadInFrames` ring (e.g., `100 ms` = 5 × 20 ms frames) so hard consonant onsets are flushed cleanly before speech resumes!
-   - Expose `evaluateFrame(pcm16, length): VadDecision` returning ordered frames to encode (empty when skipping sustained silence; lead-in + current frame on speech onset; current frame during speech/hangover) plus `totalSkippedMs` telemetry for Studio UI.
-3. **External USB-C / Bluetooth Mic Routing (`AudioDeviceInfo`) & Multi-Codec (`Opus` / `FLAC`):**
-   - Query `AudioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)` for `TYPE_USB_DEVICE` / `TYPE_USB_HEADSET` / `TYPE_BLUETOOTH_SCO` / `TYPE_BUILTIN_MIC`, and call `audioRecord.setPreferredDevice(selectedDevice)` when capturing Field Voice Memos (with clear UI note that cellular calls remain bound to handset earpiece/speakerphone on non-root Android).
-   - Implement `OpusOggEncoder` (API 29+ hardware `MediaCodec` `MIMETYPE_AUDIO_OPUS` + `MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG` @ `24 kbps / 48 kHz` or `24 kHz`, graceful fallback to AAC-LC on API < 29) and pure-JVM/hardware `FlacEncoder` (`.flac` lossless via `MediaCodec` `MIMETYPE_AUDIO_FLAC` or clean PCM-in-FLAC/WAV framing, keeping `AAC-LC .m4a @ 48 kbps` as the locked default!).
-4. **Ecosystem Coordination (`aim-mobile-backup` & `aim-calendar`):**
-   - After designing the `.props/media/*.jpg` layout, check whether `aim-mobile-backup` already walks `.props/` recursively or needs a quick A-Mail heads-up so bookmark photos travel in Delta ZIP into `aim-calendar` Daily Notes.
+## 3. DETAILED ANALYSIS / BREAKDOWN (FOR NEXT PHASE: ISSUE #3 `v0.6.0`)
+1. **Biometric / Device-Credential Lock (`BiometricVaultController.kt` + `VaultFilterPolicy.kt`):**
+   - `MainActivity` already extends `FragmentActivity` with `androidx.fragment:fragment-ktx:1.8.6` pinned! Adding `androidx.biometric:biometric:1.1.0` works out of the box with `Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL`.
+   - Pure-JVM `VaultFilterPolicy` controls: (a) Feed visibility when vault is locked vs unlocked, (b) `AimBackupHandshake` suppression when `metadata.vaultLocked && !appConfig.syncVaultRecordings`, and (c) toggling a recording's `vaultLocked` bit atomically in `.props/*.json`.
+2. **Cryptographic Provenance Chain (`ProvenanceChainLedger.kt`):**
+   - Pure-JVM deterministic ledger computing `chainHash = SHA-256("${chainSeq}|${prevSha256}|${audioSha256}|${startedAtIso}|${durationMs}")` (genesis `prevSha256 = "0".repeat(64)`).
+   - Stores nullable `provenance: ProvenanceSeal?` (`chain_seq`, `prev_sha256`, `chain_hash`) in `SidecarMetadataV2` (backwards-compatible with `v2.0` / `v2.1`).
+   - `verifyChain(entries: List<RecordedEntry>)` recomputes every recording's file SHA-256 + `chainHash` + predecessor link and returns a structured `ChainVerificationReport` (`validCount`, `brokenLinks`, `tamperedFiles`, `unsealedCount`).
+3. **Zero-Trust Client-Side Encryption (`AesGcmEnvelope.kt`) & Standalone `SyncDestination`:**
+   - Pure-JVM `AesGcmEnvelope`: `MAGIC("AIMV1")` + 1-byte version + 16-byte salt + 12-byte IV + `AES/GCM/NoPadding` ciphertext (128-bit auth tag), key derived via `PBKDF2WithHmacSHA256` (`120_000` iterations, 256-bit key).
+   - `SyncDestination` interface with `WebDavSyncDestination` (HTTP `PUT` + Basic Auth) and `S3CompatibleSyncDestination` (AWS Signature V4 `PUT` over pure `HttpURLConnection`, zero SDK bloat!), optional `encryptBeforeUpload` flag using `AesGcmEnvelope`.
 
 ---
 
@@ -113,7 +107,7 @@
 - **Constitution & Launcher:** `C:\Users\kingb\aim-recorder\AGENTS.md`, `C:\Users\kingb\aim-recorder\aim.ps1`
 - **Memory Wiki:** `C:\Users\kingb\aim-recorder\memory-wiki\index.md`, `C:\Users\kingb\aim-recorder\memory-wiki\log.md`, `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md`
 - **User Guide & CI:** `C:\Users\kingb\aim-recorder\docs\USER_GUIDE.md`, `C:\Users\kingb\aim-recorder\.github\workflows\ci.yml`
-- **Latest Staged APK:** `C:\Users\kingb\aim-recorder\app\build\outputs\apk\debug\aim-recorder-v0.4.0-debug.apk`
+- **Latest Staged APK:** `C:\Users\kingb\aim-recorder\app\build\outputs\apk\debug\aim-recorder-v0.5.0-debug.apk`
 - **Core Sources:** `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\` (`dsp/`, `capture/`, `codec/`, `storage/`, `calibration/`, `ui/`)
 - **Sibling Repos:** `C:\Users\kingb\aim-mobile-backup` (`v0.5.8` @ `6632236`), `aim-calendar` (WSL2 `~/aim-calendar`, `ecc019d`, `:8765/:8766`)
 
@@ -135,5 +129,5 @@
 
 ## 9. IMMEDIATE NEXT STEPS
 1. Run `.\aim.ps1 doctor`, `git status -sb`, `gh issue list --repo BrianV1981/aim-recorder --state open`, and `aim-mail check aim-recorder --json`.
-2. Read `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md` and `gh issue view 2 --repo BrianV1981/aim-recorder`.
-3. Confirm with Operator Brian whether to immediately spawn `.\aim.ps1 fix 2` to build **Issue #2 (`v0.5.0` — Opt-In Geotagging, Timestamped Bookmark Photo Evidence Attachments, Pure-JVM Silence Skipping VAD, External USB-C/BT Mic Routing & Multi-Codec Opus/FLAC)**, and remember to run **`/aim-handoff`** immediately after completing and promoting `v0.5.0`!
+2. Read `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md` and `gh issue view 3 --repo BrianV1981/aim-recorder`.
+3. Confirm with Operator Brian whether to immediately spawn `.\aim.ps1 fix 3` to build **Issue #3 (`v0.6.0` — Biometric/Device-Credential App & Private Vault Lock, Pure-JVM Cryptographic Provenance Hash Chain `ProvenanceChainLedger`, and Optional Standalone `SyncDestination` WebDAV/S3 + `AES-256-GCM` Export)**, and remember to run **`/aim-handoff`** immediately after completing and promoting `v0.6.0`!
