@@ -80,13 +80,25 @@ Enable or disable in `Settings → Capture → Public Automation Intent API` (de
 
 ---
 
-## 5. Reviewing Feed, Bookmarks & Inline Notes
+## 5. Field Evidence & Studio Pro (`v0.5.0`)
 
-- **Reviewing in the Feed Tab:** Search by caller, filename, note text, or bookmark label; tap any recording to scrub playback, jump directly to bookmark markers, nudge/rename/delete bookmarks inline, or save inline notes directly into `.props/<stem>.json`.
+- **Opt-In One-Shot GPS Geotagging (`Schema v2.1`):** Enable in `Settings → Capture → Opt-In GPS Geotagging`. Captures a single one-shot `lat/lon`, accuracy, and street/city label via native Android `LocationManager` + `Geocoder` strictly when a recording begins (zero background GPS tracking when idle; zero Google Play Services).
+- **Timestamped Bookmark Photo Evidence (`.props/media/`):**
+  - **Mid-Memo:** Tap **Snap Timestamped Evidence Photo** in the **Studio** tab to capture a job-site photo (roof damage, meter reading, whiteboard) tied to the exact recording offset.
+  - **In Feed:** Tap **+Photo** at the current playhead, or tap any bookmark's Edit icon to **Snap Photo** / **Pick Photo**. Photos are compressed to JPEG (`<= 1600px`, quality 85), stored atomically in `.props/media/<stem>_<offset_ms>.jpg`, linked in `bookmarks[].attachment`, and previewable inline.
+- **Silence Skipping VAD (Field Memos):** Enable in `Settings → DSP → Skip Dead Air in Field Memos` (`-50 / -44 / -38 dBFS` threshold) to trim long dead-air stretches during lectures and site walkthroughs while keeping a `100 ms` pre-speech lead-in and `600 ms` hangover tail so words are never clipped.
+- **External USB-C & Bluetooth Mic Routing:** Select `Auto (Best)`, `Built-in Mic`, `USB-C Mic` (Rode/DJI/Lavalier), or `Bluetooth Mic` in `Settings → Capture` for Field Voice Memos.
+- **Multi-Codec Pro Modes:** Default remains **`AAC-LC (.m4a @ 48 kbps / 32 kHz)`** for Whisper clarity; switch anytime in `Settings → Capture` to **`Opus (.ogg @ 24 kbps / 48 kHz)`** (API 29+) or pure-Kotlin lossless **`FLAC (.flac)`** (RFC 9639 bit-exact).
 
 ---
 
-## 6. Open Storage & `aim-mobile-backup` Handshake
+## 6. Reviewing Feed, Bookmarks & Inline Notes
+
+- **Reviewing in the Feed Tab:** Search by caller, filename, note text, or bookmark label; tap any recording to scrub playback, jump directly to bookmark markers, inspect geotags & evidence photo thumbnails, nudge/rename/delete bookmarks inline, or save inline notes directly into `.props/<stem>.json`.
+
+---
+
+## 7. Open Storage & `aim-mobile-backup` Handshake
 
 - **Folder:** `/storage/emulated/0/Documents/AIMRecorder/All/`
 - **Sidecars:** `.props/<stem>.json` (Schema `v2.0` with `sha256`, `bookmarks[]`, `notes`, `dsp_agc_db`, plus TalkerACR-compatible aliases).

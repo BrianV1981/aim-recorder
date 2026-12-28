@@ -1,5 +1,7 @@
 package com.aim.recorder.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,6 +21,7 @@ import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Stop
@@ -44,6 +47,7 @@ import com.aim.recorder.capture.RecordingSourceType
 import com.aim.recorder.capture.RecordingTelemetryState
 import com.aim.recorder.dsp.PreRollRingBuffer
 import com.aim.recorder.storage.AudioCodecProfile
+import com.aim.recorder.storage.BookmarkPhotoHelper
 import com.aim.recorder.storage.RecorderAppConfig
 import com.aim.recorder.ui.components.AimGlassCard
 import com.aim.recorder.ui.components.AimInfoBubble
@@ -72,6 +76,27 @@ fun VoiceMemoStudioScreen(
     val pulseGlobal = LocalMatrixScramblePulse.current
     var memoTitle by remember { mutableStateOf("") }
     var customMarkLabel by remember { mutableStateOf("") }
+    var pendingCaptureFile by remember { mutableStateOf<java.io.File?>(null) }
+
+    val takeLiveEvidencePhoto = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val file = pendingCaptureFile
+        pendingCaptureFile = null
+        if (success && file != null && file.exists()) {
+            BookmarkPhotoHelper.compressFileInPlace(file)
+            val lbl = customMarkLabel.trim().ifEmpty { "Photo Evidence" }
+            RecordingForegroundService.addBookmark(
+                context = context,
+                label = lbl,
+                triggerHaptic = true,
+                attachment = "file://${file.absolutePath}"
+            )
+            customMarkLabel = ""
+        } else {
+            file?.let { runCatching { it.delete() } }
+        }
+    }
 
     val isPreRollArmed = telemetry.status == CaptureStatus.PRE_ROLL_ARMED
     val isRecordingOrPaused = telemetry.status == CaptureStatus.RECORDING || telemetry.status == CaptureStatus.PAUSED
@@ -134,7 +159,7 @@ fun VoiceMemoStudioScreen(
                 text = if (isPreRollArmed) {
                     "ZERO DISK WRITES · ${String.format(Locale.US, "%.1f", preRollRamMb)} MB RAM · ${telemetry.audioSourceActive}"
                 } else {
-                    "OUT ${formatStudioDb(telemetry.outputRmsDb)} · AGC +${String.format(Locale.US, "%.1f", telemetry.appliedAgcGainDb)} dB · ${telemetry.audioSourceActive}"
+                    "OUT ${formatStudioDb(telemetry.outputRmsDb)} · AGC +${String.format(Locale.US, "%.1f", telemetry.appliedAgcGainDb)} dB · ${telemetry.codec.extension.uppercase(Locale.US)} · ${telemetry.activeInputDeviceLabel}"
                 },
                 fontFamily = JetBrainsMonoFamily,
                 fontSize = 11.sp,
@@ -282,15 +307,50 @@ fun VoiceMemoStudioScreen(
                         )
                     }
 
-                    if (appConfig.shakeToMarkEnabled) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        AimMonospacePill(
-                            text = "SHAKE-TO-MARK ARMED (${appConfig.resolvedShakeSensitivity().label.uppercase(Locale.US)})",
-                            accentColor = tokens.accentSecondary,
-                            leadingDot = true,
-                            pulsing = telemetry.status == CaptureStatus.RECORDING
-                        )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (appConfig.shakeToMarkEnabled) {
+                            AimMonospacePill(
+                                text = "SHAKE-TO-MARK (${appConfig.resolvedShakeSensitivity().label.uppercase(Locale.US)})",
+                                accentColor = tokens.accentSecondary,
+                                leadingDot = true,
+                                pulsing = telemetry.status == CaptureStatus.RECORDING
+                            )
+                        }
+                        if (appConfig.silenceSkipEnabled && telemetry.sourceType == RecordingSourceType.VOICE_MEMO) {
+                            AimMonospacePill(
+                                text = if (telemetry.vadSkippingActive) {
+                                    "VAD SKIPPING · ${formatStudioDuration(telemetry.vadSkippedMs)} TRIMMED"
+                                } else {
+                                    "VAD ACTIVE · ${formatStudioDuration(telemetry.vadSkippedMs)} TRIMMED"
+                                },
+                                accentColor = if (telemetry.vadSkippingActive) tokens.statusWarning else tokens.statusOnline,
+                                leadingDot = true,
+                                pulsing = telemetry.vadSkippingActive
+                            )
+                        }
                     }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    AimMatrixOutlinedButton(
+                        text = "Snap Timestamped Evidence Photo",
+                        icon = Icons.Outlined.PhotoCamera,
+                        iconSize = 17.dp,
+                        textColor = tokens.accentSecondary,
+                        fontSize = 12.sp,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            runCatching {
+                                val pending = BookmarkPhotoHelper.createPendingCapture(context)
+                                pendingCaptureFile = pending.file
+                                takeLiveEvidencePhoto.launch(pending.contentUri)
+                            }
+                        }
+                    )
 
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
@@ -353,9 +413,10 @@ fun VoiceMemoStudioScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             telemetry.bookmarks.forEach { mark ->
+                                val photoTag = if (!mark.attachment.isNullOrBlank()) " · PHOTO" else ""
                                 AimMonospacePill(
-                                    text = "${formatStudioDuration(mark.offsetMs)} · ${mark.label}",
-                                    accentColor = tokens.accent
+                                    text = "${formatStudioDuration(mark.offsetMs)} · ${mark.label}$photoTag",
+                                    accentColor = if (!mark.attachment.isNullOrBlank()) tokens.accentSecondary else tokens.accent
                                 )
                             }
                         }

@@ -7,12 +7,29 @@ import com.aim.recorder.capture.RuleFilterMode
 import com.aim.recorder.capture.ShakeSensitivity
 import com.aim.recorder.dsp.DspConfig
 import com.aim.recorder.dsp.PreRollRingBuffer
+import com.aim.recorder.dsp.SilenceSkipVadConfig
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.charset.StandardCharsets
+
+enum class InputDevicePreference(
+    val key: String,
+    val label: String
+) {
+    AUTO("auto", "Auto (Best)"),
+    BUILTIN_MIC("builtin", "Built-in Mic"),
+    USB_EXTERNAL("usb", "USB-C Mic"),
+    BLUETOOTH_HFP("bluetooth", "Bluetooth Mic");
+
+    companion object {
+        fun fromKey(key: String?): InputDevicePreference {
+            return entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: AUTO
+        }
+    }
+}
 
 @Serializable
 data class RecorderAppConfig(
@@ -34,13 +51,21 @@ data class RecorderAppConfig(
     @SerialName("pre_roll_duration_sec") val preRollDurationSec: Int = PreRollRingBuffer.DEFAULT_DURATION_SECONDS,
     @SerialName("shake_to_mark_enabled") val shakeToMarkEnabled: Boolean = true,
     @SerialName("shake_sensitivity") val shakeSensitivity: String = ShakeSensitivity.BALANCED.key,
-    @SerialName("automation_api_enabled") val automationApiEnabled: Boolean = true
+    @SerialName("automation_api_enabled") val automationApiEnabled: Boolean = true,
+    @SerialName("opt_in_geotagging") val optInGeotagging: Boolean = false,
+    @SerialName("silence_skip_enabled") val silenceSkipEnabled: Boolean = false,
+    @SerialName("silence_threshold_db") val silenceThresholdDb: Int = SilenceSkipVadConfig.DEFAULT_THRESHOLD_DB.toInt(),
+    @SerialName("input_device_preference") val inputDevicePreference: String = InputDevicePreference.AUTO.key
 ) {
     fun resolvedCodec(): AudioCodecProfile = AudioCodecProfile.fromId(codecId)
 
     fun resolvedPreRollDurationSec(): Int = PreRollRingBuffer.sanitizeDurationSeconds(preRollDurationSec)
 
     fun resolvedShakeSensitivity(): ShakeSensitivity = ShakeSensitivity.fromKey(shakeSensitivity)
+
+    fun resolvedInputDevicePreference(): InputDevicePreference = InputDevicePreference.fromKey(inputDevicePreference)
+
+    fun resolvedSilenceThresholdDb(): Float = silenceThresholdDb.coerceIn(-60, -20).toFloat()
 
     fun resolvedAudioSource(): AudioSourceCandidate =
         AudioSourceCandidate.entries.firstOrNull {

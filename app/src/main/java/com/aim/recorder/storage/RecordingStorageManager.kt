@@ -23,6 +23,7 @@ data class RecordingFinalizationRequest(
     val startedAtEpochMs: Long,
     val audioSourceUsed: String,
     val dspAgcDb: Int,
+    val location: RecordingLocation? = null,
     val bookmarks: List<RecordingBookmark> = emptyList(),
     val notes: String = ""
 )
@@ -129,7 +130,29 @@ class RecordingStorageManager(
             request.direction.wireValue
         }
 
+        val resolvedBookmarks = request.bookmarks
+            .sortedBy { it.offsetMs }
+            .map { bookmark ->
+                val rawAttachment = bookmark.attachment
+                if (!rawAttachment.isNullOrBlank() && rawAttachment.startsWith("file://")) {
+                    val srcFile = File(rawAttachment.removePrefix("file://"))
+                    if (srcFile.exists() && srcFile.isFile) {
+                        val destMedia = prepareUniqueBookmarkMediaTarget(encoded.file, bookmark.offsetMs, "jpg")
+                        moveOrCopyAtomically(srcFile, destMedia)
+                        bookmark.copy(
+                            attachment = SidecarStorageContract.relativeAttachmentPath(encoded.file, destMedia)
+                        )
+                    } else {
+                        bookmark.copy(attachment = null)
+                    }
+                } else {
+                    bookmark
+                }
+            }
+
+        val usesV21 = request.location != null || resolvedBookmarks.any { !it.attachment.isNullOrBlank() }
         val metadata = SidecarMetadataV2(
+            schemaVersion = if (usesV21) SidecarMetadataV2.SCHEMA_VERSION_V2_1 else SidecarMetadataV2.SCHEMA_VERSION_V2,
             sourceType = request.sourceType.wireValue,
             direction = directionWire,
             phoneNumber = request.phoneNumber,
@@ -143,7 +166,8 @@ class RecordingStorageManager(
             audioSource = request.audioSourceUsed,
             dspAgcDb = request.dspAgcDb,
             sha256 = encoded.sha256,
-            bookmarks = request.bookmarks.sortedBy { it.offsetMs },
+            location = request.location,
+            bookmarks = resolvedBookmarks,
             notes = request.notes,
             talkerPhone = request.phoneNumber,
             talkerIncoming = when (request.direction) {
@@ -233,13 +257,79 @@ class RecordingStorageManager(
         newBookmarks: List<RecordingBookmark>
     ): SidecarMetadataV2? {
         val existing = entry.metadata ?: return null
+        val usesV21 = existing.location != null || newBookmarks.any { !it.attachment.isNullOrBlank() }
         val updated = existing.copy(
+            schemaVersion = if (usesV21) SidecarMetadataV2.SCHEMA_VERSION_V2_1 else existing.schemaVersion,
             notes = newNotes.trim(),
             bookmarks = newBookmarks.sortedBy { it.offsetMs }
         )
         val sidecarFile = entry.sidecarFile ?: SidecarStorageContract.sidecarFileForAudio(entry.audioFile)
         SidecarStorageContract.writeSidecarAtomically(sidecarFile, updated)
         return updated
+    }
+
+    /**
+     * Atomically writes [jpegBytes] into .props/media/<stem>_<offset_ms>.jpg and attaches it
+     * to the bookmark at [index] (or appends a new "Photo Evidence" bookmark if [index] < 0).
+     */
+    fun attachPhotoToBookmark(
+        entry: RecordedEntry,
+        index: Int,
+        offsetMs: Long,
+        jpegBytes: ByteArray,
+        labelIfNew: String = "Photo Evidence",
+        notesOverride: String? = null
+    ): SidecarMetadataV2? {
+        val existing = entry.metadata ?: return null
+        if (jpegBytes.isEmpty()) return existing
+        val safeOffset = offsetMs.coerceAtLeast(0L)
+        val targetMedia = prepareUniqueBookmarkMediaTarget(entry.audioFile, safeOffset, "jpg")
+        val tmpMedia = File(targetMedia.parentFile ?: File("."), "${targetMedia.name}.tmp")
+        tmpMedia.writeBytes(jpegBytes)
+        moveOrCopyAtomically(tmpMedia, targetMedia)
+
+        val relativeRef = SidecarStorageContract.relativeAttachmentPath(entry.audioFile, targetMedia)
+        val updatedBookmarks = existing.bookmarks.toMutableList()
+        if (index in updatedBookmarks.indices) {
+            updatedBookmarks[index] = updatedBookmarks[index].copy(attachment = relativeRef)
+        } else {
+            updatedBookmarks.add(
+                RecordingBookmark(
+                    offsetMs = safeOffset,
+                    label = labelIfNew.trim().ifEmpty { "Photo Evidence" },
+                    createdAtIso = SidecarStorageContract.formatUtcIsoTimestamp(System.currentTimeMillis()),
+                    attachment = relativeRef
+                )
+            )
+        }
+        return updateSidecarNotesAndBookmarks(
+            entry = entry,
+            newNotes = notesOverride ?: existing.notes,
+            newBookmarks = updatedBookmarks
+        )
+    }
+
+    private fun prepareUniqueBookmarkMediaTarget(audioFile: File, offsetMs: Long, extension: String): File {
+        val base = SidecarStorageContract.bookmarkMediaFileForAudio(audioFile, offsetMs, extension)
+        base.parentFile?.let { if (!it.exists()) it.mkdirs() }
+        if (!base.exists()) return base
+        val stem = base.nameWithoutExtension
+        val ext = base.extension
+        var suffix = 2
+        while (true) {
+            val candidate = File(base.parentFile, "${stem}_$suffix.$ext")
+            if (!candidate.exists()) return candidate
+            suffix++
+        }
+    }
+
+    private fun moveOrCopyAtomically(src: File, dest: File) {
+        dest.parentFile?.let { if (!it.exists()) it.mkdirs() }
+        if (dest.exists()) dest.delete()
+        if (!src.renameTo(dest)) {
+            src.copyTo(dest, overwrite = true)
+            runCatching { src.delete() }
+        }
     }
 
     /**
@@ -314,7 +404,7 @@ class RecordingStorageManager(
     }
 
     companion object {
-        private val SUPPORTED_EXTENSIONS = setOf("m4a", "ogg", "amr", "wav", "aac", "mp3")
+        private val SUPPORTED_EXTENSIONS = setOf("m4a", "ogg", "flac", "amr", "wav", "aac", "mp3")
 
         fun isSupportedAudioFile(fileName: String): Boolean {
             val ext = fileName.substringAfterLast('.', "").lowercase(Locale.US)

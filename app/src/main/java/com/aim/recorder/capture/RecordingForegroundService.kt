@@ -34,14 +34,17 @@ import androidx.core.content.ContextCompat
 import com.aim.recorder.MainActivity
 import com.aim.recorder.R
 import com.aim.recorder.calibration.AudioSourceCandidate
-import com.aim.recorder.codec.AacM4aEncoder
+import com.aim.recorder.codec.AudioEncoderFactory
 import com.aim.recorder.dsp.AudioDspPipeline
 import com.aim.recorder.dsp.PreRollRingBuffer
+import com.aim.recorder.dsp.SilenceSkipVadConfig
+import com.aim.recorder.dsp.SilenceSkipVadProcessor
 import com.aim.recorder.storage.AimBackupHandshake
 import com.aim.recorder.storage.AudioCodecProfile
 import com.aim.recorder.storage.RecorderAppConfig
 import com.aim.recorder.storage.RecordingBookmark
 import com.aim.recorder.storage.RecordingFinalizationRequest
+import com.aim.recorder.storage.RecordingLocation
 import com.aim.recorder.storage.RecordingSettingsStore
 import com.aim.recorder.storage.RecordingStorageManager
 import com.aim.recorder.storage.SidecarStorageContract
@@ -192,7 +195,11 @@ class RecordingForegroundService : Service() {
             ACTION_ADD_BOOKMARK -> {
                 if (isActivelyRecording.get()) {
                     val customLabel = intent.getStringExtra(EXTRA_BOOKMARK_LABEL)
-                    val bookmark = RecordingStateBus.addLiveBookmark(customLabel)
+                    val attachmentPath = intent.getStringExtra(EXTRA_BOOKMARK_ATTACHMENT)
+                    val bookmark = RecordingStateBus.addLiveBookmark(
+                        label = customLabel,
+                        attachment = attachmentPath
+                    )
                     if (bookmark != null) {
                         Log.i(TAG, "Added live bookmark '${bookmark.label}' at ${bookmark.offsetMs} ms")
                         if (intent.getBooleanExtra(EXTRA_TRIGGER_HAPTIC, false)) {
@@ -318,9 +325,10 @@ class RecordingForegroundService : Service() {
             rulesConfigProvider = { appConfig.toRulesConfig() }
         )
 
+        val preferredCodec = appConfig.resolvedCodec()
         val opened = openAudioRecordWithFallback(
             preferred = appConfig.resolvedAudioSource(),
-            preferredSampleRateHz = AudioCodecProfile.AAC_M4A.defaultSampleRateHz
+            preferredSampleRateHz = preferredCodec.defaultSampleRateHz
         )
         if (opened == null) {
             isSessionRunning.set(false)
@@ -438,17 +446,48 @@ class RecordingForegroundService : Service() {
             val params = activeParams ?: return
             val peerLabel = resolvePeerLabel(params)
             val latestConfig = loadAppConfig()
+            val activeInputLabel = AudioInputRouter.applyPreferredInputDevice(
+                context = applicationContext,
+                audioRecord = audioRecord,
+                preference = latestConfig.resolvedInputDevicePreference(),
+                sourceType = params.sourceType
+            )
+
+            // Opt-in one-shot geotagging resolved asynchronously so recording begins with 0 ms delay.
+            val capturedLocation = AtomicReference<RecordingLocation?>(null)
+            if (latestConfig.optInGeotagging) {
+                Thread({
+                    val loc = OneShotLocationResolver.resolveOneShot(applicationContext)
+                    if (loc != null) {
+                        capturedLocation.set(loc)
+                        Log.i(TAG, "One-shot geotag resolved (${loc.label ?: "${loc.lat},${loc.lon}"})")
+                    }
+                }, "aim-oneshot-geo").start()
+            }
+
             val dspConfig = latestConfig.toDspConfig(
                 sourceType = params.sourceType,
                 sampleRateHz = sampleRateHz
             )
             val effectiveAgcDb = latestConfig.effectiveAgcMaxGainDb(params.sourceType)
             val dspPipeline = AudioDspPipeline(dspConfig)
-            val codecProfile = AudioCodecProfile.AAC_M4A
-            val encoder = AacM4aEncoder(
-                sampleRateHz = sampleRateHz,
-                bitrateBps = codecProfile.defaultBitrateBps
+            val encoder = AudioEncoderFactory.create(
+                requested = latestConfig.resolvedCodec(),
+                sampleRateHz = sampleRateHz
             )
+            val codecProfile = encoder.codecProfile
+            val vadProcessor = if (params.sourceType == RecordingSourceType.VOICE_MEMO &&
+                latestConfig.silenceSkipEnabled
+            ) {
+                SilenceSkipVadProcessor(
+                    SilenceSkipVadConfig(
+                        sampleRateHz = sampleRateHz,
+                        silenceThresholdDb = latestConfig.resolvedSilenceThresholdDb()
+                    )
+                )
+            } else {
+                null
+            }
 
             val targetFile = storageManager.prepareAudioTarget(
                 startedAtEpochMs = params.startedAtEpochMs,
@@ -497,7 +536,8 @@ class RecordingForegroundService : Service() {
                         audioSourceActive = activeSource.wireName,
                         codec = codecProfile,
                         initialElapsedMs = initialElapsedMs,
-                        triggerBookmark = triggerMark
+                        triggerBookmark = triggerMark,
+                        activeInputDeviceLabel = activeInputLabel
                     )
                 } else {
                     RecordingStateBus.onRecordingStarted(
@@ -505,7 +545,8 @@ class RecordingForegroundService : Service() {
                         direction = params.direction,
                         peerLabel = peerLabel,
                         audioSourceActive = activeSource.wireName,
-                        codec = codecProfile
+                        codec = codecProfile,
+                        activeInputDeviceLabel = activeInputLabel
                     )
                 }
 
@@ -529,20 +570,38 @@ class RecordingForegroundService : Service() {
                         continue
                     }
 
-                    val metrics = dspPipeline.processPcm16InPlace(pcmBuffer, read)
-                    encoder.encodePcm16(pcmBuffer, read)
-                    encodedSampleCount += read.toLong()
+                    var lastMetrics: com.aim.recorder.dsp.DspFrameMetrics? = null
+                    var vadSkipping = false
+                    var vadSkippedMs = 0L
+
+                    if (vadProcessor != null) {
+                        val vadDecision = vadProcessor.processFrame(pcmBuffer, read)
+                        vadSkipping = vadDecision.isSkippingSilence
+                        vadSkippedMs = vadDecision.totalSkippedMs
+                        for (emitFrame in vadDecision.framesToEmit) {
+                            lastMetrics = dspPipeline.processPcm16InPlace(emitFrame, emitFrame.size)
+                            encoder.encodePcm16(emitFrame, emitFrame.size)
+                            encodedSampleCount += emitFrame.size.toLong()
+                        }
+                    } else {
+                        lastMetrics = dspPipeline.processPcm16InPlace(pcmBuffer, read)
+                        encoder.encodePcm16(pcmBuffer, read)
+                        encodedSampleCount += read.toLong()
+                    }
 
                     val nowMs = System.currentTimeMillis()
                     if (nowMs - lastUiPublishMs >= 65L) {
                         lastUiPublishMs = nowMs
                         val elapsedMs = (encodedSampleCount * 1_000L) / sampleRateHz.toLong()
+                        val m = lastMetrics
                         RecordingStateBus.onFrameTelemetry(
                             elapsedMs = elapsedMs,
-                            inputRmsDb = metrics.inputRmsDb,
-                            outputRmsDb = metrics.outputRmsDb,
-                            appliedAgcGainDb = metrics.appliedAgcGainDb,
-                            normalizedLevel = metrics.normalizedLevel
+                            inputRmsDb = m?.inputRmsDb ?: -96f,
+                            outputRmsDb = m?.outputRmsDb ?: -96f,
+                            appliedAgcGainDb = m?.appliedAgcGainDb ?: 0f,
+                            normalizedLevel = m?.normalizedLevel ?: 0.04f,
+                            vadSkippedMs = vadSkippedMs,
+                            vadSkippingActive = vadSkipping
                         )
                     }
                 }
@@ -566,6 +625,7 @@ class RecordingForegroundService : Service() {
                         startedAtEpochMs = params.startedAtEpochMs,
                         audioSourceUsed = activeSource.wireName,
                         dspAgcDb = effectiveAgcDb,
+                        location = capturedLocation.get(),
                         bookmarks = bookmarksSnapshot
                     )
                 )
@@ -714,7 +774,7 @@ class RecordingForegroundService : Service() {
             AudioSourceCandidate.VOICE_COMMUNICATION,
             AudioSourceCandidate.MIC
         )
-        val rates = linkedSetOf(preferredSampleRateHz, 16_000)
+        val rates = linkedSetOf(preferredSampleRateHz, 32_000, 48_000, 16_000)
 
         for (source in sources) {
             val androidSource = mapAndroidAudioSource(source)
@@ -985,6 +1045,7 @@ class RecordingForegroundService : Service() {
         const val EXTRA_VOIP_APP = "extra_voip_app"
         const val EXTRA_MEMO_SLUG = "extra_memo_slug"
         const val EXTRA_BOOKMARK_LABEL = "extra_bookmark_label"
+        const val EXTRA_BOOKMARK_ATTACHMENT = "extra_bookmark_attachment"
         const val EXTRA_PREROLL_DURATION_SEC = "extra_preroll_duration_sec"
         const val EXTRA_TRIGGER_HAPTIC = "extra_trigger_haptic"
 
@@ -1040,10 +1101,16 @@ class RecordingForegroundService : Service() {
             context.startService(intent)
         }
 
-        fun addBookmark(context: Context, label: String? = null, triggerHaptic: Boolean = false) {
+        fun addBookmark(
+            context: Context,
+            label: String? = null,
+            triggerHaptic: Boolean = false,
+            attachment: String? = null
+        ) {
             val intent = Intent(context, RecordingForegroundService::class.java).apply {
                 action = ACTION_ADD_BOOKMARK
                 if (!label.isNullOrBlank()) putExtra(EXTRA_BOOKMARK_LABEL, label)
+                if (!attachment.isNullOrBlank()) putExtra(EXTRA_BOOKMARK_ATTACHMENT, attachment)
                 if (triggerHaptic) putExtra(EXTRA_TRIGGER_HAPTIC, true)
             }
             context.startService(intent)

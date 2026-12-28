@@ -1,7 +1,10 @@
 package com.aim.recorder.ui.screens
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,10 +41,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aim.recorder.calibration.AudioSourceCandidate
+import com.aim.recorder.capture.AudioInputRouter
+import com.aim.recorder.capture.OneShotLocationResolver
 import com.aim.recorder.capture.RuleFilterMode
 import com.aim.recorder.capture.ShakeSensitivity
+import com.aim.recorder.codec.OpusOggEncoder
 import com.aim.recorder.dsp.PreRollRingBuffer
+import com.aim.recorder.dsp.SilenceSkipVadConfig
 import com.aim.recorder.storage.AudioCodecProfile
+import com.aim.recorder.storage.InputDevicePreference
 import com.aim.recorder.storage.RecorderAppConfig
 import com.aim.recorder.storage.SidecarStorageContract
 import java.util.Locale
@@ -142,6 +150,14 @@ private fun CaptureSettingsTab(
     onConfigChanged: (RecorderAppConfig) -> Unit
 ) {
     val tokens = LocalAimTokens.current
+    val context = LocalContext.current
+    var detectedMics by remember { mutableStateOf(AudioInputRouter.listInputDevices(context)) }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val granted = results.values.any { it }
+        onConfigChanged(appConfig.copy(optInGeotagging = granted))
+    }
 
     AimGlassCard {
         Row(
@@ -289,17 +305,117 @@ private fun CaptureSettingsTab(
     }
 
     AimGlassCard {
-        AimSectionLabel(text = "Locked Codec & Open Storage")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AimSectionLabel(text = "Field Evidence & External Mic")
+            AimInfoBubble(
+                title = "Opt-In Geotagging & External Mics",
+                body = "Geotagging captures a single one-shot GPS coordinate + address tag strictly at recording start (zero background GPS tracking when idle, zero Google Play Services).\n\nExternal USB-C (Rode/DJI/Lavalier) and Bluetooth HFP mics apply to Field Voice Memos; cellular calls remain on the handset path on non-root Android."
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+
+        SettingSwitchRow(
+            title = "Opt-In GPS Geotagging (Schema v2.1)",
+            subtitle = "One-shot lat/lon + street label in .props JSON at recording start (zero idle tracking)",
+            checked = appConfig.optInGeotagging,
+            onCheckedChange = { enabled ->
+                if (enabled && !OneShotLocationResolver.hasLocationPermission(context)) {
+                    locationPermissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                            Manifest.permission.ACCESS_FINE_LOCATION
+                        )
+                    )
+                } else {
+                    onConfigChanged(appConfig.copy(optInGeotagging = enabled))
+                }
+            }
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "FIELD MEMO MICROPHONE INPUT",
+                fontFamily = JetBrainsMonoFamily,
+                fontSize = 10.sp,
+                color = tokens.textMuted
+            )
+            Text(
+                text = "RESCAN",
+                fontFamily = JetBrainsMonoFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                color = tokens.accentSecondary,
+                modifier = Modifier.clickable {
+                    detectedMics = AudioInputRouter.listInputDevices(context)
+                }
+            )
+        }
         Spacer(modifier = Modifier.height(6.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            InputDevicePreference.entries.forEach { pref ->
+                val selected = appConfig.resolvedInputDevicePreference() == pref
+                AimMatrixChip(
+                    label = pref.label,
+                    selected = selected,
+                    onClick = { onConfigChanged(appConfig.copy(inputDevicePreference = pref.key)) }
+                )
+            }
+        }
+        if (detectedMics.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Detected: ${detectedMics.joinToString(" · ") { it.label }}",
+                fontFamily = JetBrainsMonoFamily,
+                fontSize = 10.sp,
+                color = tokens.textMuted
+            )
+        }
+    }
+
+    AimGlassCard {
+        AimSectionLabel(text = "Audio Codec & Open Storage")
+        Spacer(modifier = Modifier.height(8.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                AudioCodecProfile.AAC_M4A to "AAC-LC 48k (Default)",
+                AudioCodecProfile.OPUS_OGG to if (OpusOggEncoder.isSupportedOnDevice()) "Opus 24k (.ogg)" else "Opus (API 29+)",
+                AudioCodecProfile.FLAC_LOSSLESS to "FLAC Lossless (.flac)"
+            ).forEach { (profile, label) ->
+                val selected = appConfig.resolvedCodec() == profile
+                AimMatrixChip(
+                    label = label,
+                    selected = selected,
+                    accentColor = if (profile == AudioCodecProfile.AAC_M4A) tokens.accent else tokens.accentSecondary,
+                    onClick = { onConfigChanged(appConfig.copy(codecId = profile.id)) }
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        val activeCodec = appConfig.resolvedCodec()
         Text(
-            text = "${AudioCodecProfile.DEFAULT.displayLabel} · 48 kbps · 32 kHz mono (Whisper-first clarity)",
+            text = "${activeCodec.displayLabel} · ${activeCodec.defaultBitrateBps / 1000} kbps · ${activeCodec.defaultSampleRateHz / 1000} kHz mono",
             fontFamily = JetBrainsMonoFamily,
             fontSize = 11.sp,
             color = tokens.accent
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "Canonical path: /storage/emulated/0/${SidecarStorageContract.CANONICAL_RELATIVE_DIR} (+ .props JSON v2 sidecars auto-synced by aim-mobile-backup).",
+            text = "Canonical path: /storage/emulated/0/${SidecarStorageContract.CANONICAL_RELATIVE_DIR} (+ .props JSON v2.1 sidecars & .props/media/*.jpg photos auto-synced by aim-mobile-backup).",
             fontFamily = InterFontFamily,
             fontSize = 12.sp,
             color = tokens.textSecondary
@@ -307,6 +423,7 @@ private fun CaptureSettingsTab(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DspSettingsTab(
     appConfig: RecorderAppConfig,
@@ -386,6 +503,48 @@ private fun DspSettingsTab(
             checked = appConfig.enableLimiter,
             onCheckedChange = { onConfigChanged(appConfig.copy(enableLimiter = it)) }
         )
+    }
+
+    AimGlassCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AimSectionLabel(text = "Silence Skipping (VAD Auto-Pause)")
+            AimInfoBubble(
+                title = "Pre-Speech Lead-In & Hangover VAD",
+                body = "Trims sustained dead air during long Field Voice Memos, lectures, and job-site walkthroughs. Keeps a 100 ms pre-speech lead-in buffer and 600 ms trailing hangover so hard consonant onsets and word endings are never clipped."
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        SettingSwitchRow(
+            title = "Skip Dead Air in Field Memos",
+            subtitle = "Automatically pauses encoding during silence while preserving speech onsets",
+            checked = appConfig.silenceSkipEnabled,
+            onCheckedChange = { onConfigChanged(appConfig.copy(silenceSkipEnabled = it)) }
+        )
+        if (appConfig.silenceSkipEnabled) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "SILENCE THRESHOLD (${appConfig.silenceThresholdDb} dBFS · 600 ms HANGOVER)",
+                fontFamily = JetBrainsMonoFamily,
+                fontSize = 10.sp,
+                color = tokens.accentSecondary
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SilenceSkipVadConfig.THRESHOLD_PRESETS_DB.forEach { db ->
+                    val selected = appConfig.silenceThresholdDb == db
+                    AimMatrixChip(
+                        label = "$db dBFS",
+                        selected = selected,
+                        accentColor = tokens.accentSecondary,
+                        onClick = { onConfigChanged(appConfig.copy(silenceThresholdDb = db)) }
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -495,7 +654,7 @@ private fun GuideAndThemeTab(
     }
 
     AimCoffeeSupportCard(
-        appTitleAndVersion = "A.I.M. RECORDER · v0.4.0 · MIT",
+        appTitleAndVersion = "A.I.M. RECORDER · v0.5.0 · MIT",
         description = "Built in the open for sovereign personal infrastructure. Free forever with zero subscriptions — buy Brian a coffee to fuel the A.I.M. Ecosystem.",
         onOpenCoffee = { openUrl("https://buymeacoffee.com/brianv1981") },
         onOpenGithub = { openUrl("https://github.com/BrianV1981/aim-recorder") },
@@ -519,12 +678,12 @@ private fun GuideAndThemeTab(
             body = "Arm the Pre-Roll Dashcam (30s/60s/180s) in Studio or via the 4×1 widget to continuously buffer PCM-16 in RAM with zero disk wear — tap Save Last Ns after a great idea or quote to retroactively encode and keep recording live. Shake your phone mid-call or mid-memo for an eyes-free haptic bookmark."
         )
         GuideBlock(
-            title = "4. Home Widgets & Automation Intents",
-            body = "Place the 1×1 instant mic toggle or 4×1 Studio Bar widget on your home screen (auto-synced to all 6 A.I.M. themes). Power users can trigger START_MEMO, STOP, ADD_BOOKMARK, ARM_PREROLL, and SAVE_PREROLL from Tasker, MacroDroid, Flic buttons, or Android Auto routines."
+            title = "4. Field Evidence, VAD, External Mics & Multi-Codec",
+            body = "Opt into one-shot GPS geotagging (Schema v2.1) and snap timestamped job-site evidence photos in Studio or Feed (.props/media/*.jpg). Enable Silence Skipping VAD in DSP for long lectures, route USB-C/Bluetooth mics for Field Memos, and choose AAC-LC 48k (default), Opus 24k (.ogg), or lossless FLAC (.flac)."
         )
         GuideBlock(
-            title = "5. Automatic A.I.M. Ecosystem Sync",
-            body = "Recordings save atomically as 48 kbps AAC-LC (.m4a) + Schema v2 .props JSON in Documents/AIMRecorder/All. On finish, A.I.M. Recorder fires ACTION_RECORDING_FINALIZED straight to aim-mobile-backup v0.5.4+ for instant incremental sync into aim-calendar."
+            title = "5. Home Widgets, Automation & Ecosystem Sync",
+            body = "Use 1×1 / 4×1 themed widgets or Public Automation Intents (Tasker, MacroDroid, Android Auto). Finalized recordings + Schema v2.1 .props JSON & evidence photos land in Documents/AIMRecorder/All and notify aim-mobile-backup for instant sync into aim-calendar."
         )
     }
 }

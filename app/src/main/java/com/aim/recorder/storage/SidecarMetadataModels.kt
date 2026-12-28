@@ -44,8 +44,16 @@ enum class AudioCodecProfile(
         extension = "ogg",
         mimeType = "audio/ogg",
         defaultBitrateBps = 24_000,
-        defaultSampleRateHz = 32_000,
+        defaultSampleRateHz = 48_000,
         displayLabel = "Opus (.ogg)"
+    ),
+    FLAC_LOSSLESS(
+        id = "flac_lossless",
+        extension = "flac",
+        mimeType = "audio/flac",
+        defaultBitrateBps = 512_000,
+        defaultSampleRateHz = 32_000,
+        displayLabel = "FLAC Lossless (.flac)"
     ),
     AMR_COMPAT(
         id = "amr",
@@ -66,10 +74,24 @@ enum class AudioCodecProfile(
 }
 
 @Serializable
+data class RecordingLocation(
+    @SerialName("lat") val lat: Double,
+    @SerialName("lon") val lon: Double,
+    @SerialName("accuracy_m") val accuracyM: Float? = null,
+    @SerialName("label") val label: String? = null
+) {
+    init {
+        require(lat in -90.0..90.0) { "lat out of range: $lat" }
+        require(lon in -180.0..180.0) { "lon out of range: $lon" }
+    }
+}
+
+@Serializable
 data class RecordingBookmark(
     @SerialName("offset_ms") val offsetMs: Long,
     @SerialName("label") val label: String,
-    @SerialName("created_at_iso") val createdAtIso: String? = null
+    @SerialName("created_at_iso") val createdAtIso: String? = null,
+    @SerialName("attachment") val attachment: String? = null
 ) {
     init {
         require(offsetMs >= 0L) { "offsetMs must be >= 0, was $offsetMs" }
@@ -101,6 +123,7 @@ data class SidecarMetadataV2(
     @SerialName("audio_source") val audioSource: String = "VOICE_RECOGNITION",
     @SerialName("dsp_agc_db") val dspAgcDb: Int = 14,
     @SerialName("sha256") val sha256: String,
+    @SerialName("location") val location: RecordingLocation? = null,
     @SerialName("bookmarks") val bookmarks: List<RecordingBookmark> = emptyList(),
     @SerialName("notes") val notes: String = "",
     // Optional TalkerACR-compatible aliases for zero-friction cross-parser interoperability
@@ -121,16 +144,23 @@ data class SidecarMetadataV2(
         }
     }
 
-    fun withBookmark(offsetMs: Long, label: String, createdAtIso: String? = null): SidecarMetadataV2 {
-        val updated = (bookmarks + RecordingBookmark(offsetMs, label.trim(), createdAtIso))
+    fun withBookmark(
+        offsetMs: Long,
+        label: String,
+        createdAtIso: String? = null,
+        attachment: String? = null
+    ): SidecarMetadataV2 {
+        val updated = (bookmarks + RecordingBookmark(offsetMs, label.trim(), createdAtIso, attachment))
             .sortedBy { it.offsetMs }
-        return copy(bookmarks = updated)
+        val nextSchema = if (attachment != null || location != null) SCHEMA_VERSION_V2_1 else schemaVersion
+        return copy(schemaVersion = nextSchema, bookmarks = updated)
     }
 
     companion object {
         const val SCHEMA_VERSION_V2 = "2.0"
+        const val SCHEMA_VERSION_V2_1 = "2.1"
         const val RECORDER_ID = "aim-recorder"
-        const val RECORDER_VERSION = "0.4.0"
+        const val RECORDER_VERSION = "0.5.0"
         private val SHA256_HEX_REGEX = Regex("^[0-9a-f]{64}$")
     }
 }
@@ -141,6 +171,7 @@ data class SidecarMetadataV2(
 object SidecarStorageContract {
     const val CANONICAL_RELATIVE_DIR = "Documents/AIMRecorder/All"
     const val PROPS_DIR_NAME = ".props"
+    const val PROPS_MEDIA_DIR_NAME = "media"
 
     @OptIn(ExperimentalSerializationApi::class)
     val json: Json = Json {
@@ -201,6 +232,27 @@ object SidecarStorageContract {
         val propsDir = File(parent, PROPS_DIR_NAME)
         val stem = audioFile.nameWithoutExtension
         return File(propsDir, "$stem.json")
+    }
+
+    fun bookmarkMediaFileForAudio(audioFile: File, offsetMs: Long, extension: String = "jpg"): File {
+        val parent = audioFile.parentFile ?: File(".")
+        val mediaDir = File(File(parent, PROPS_DIR_NAME), PROPS_MEDIA_DIR_NAME)
+        val stem = audioFile.nameWithoutExtension
+        val safeOffset = offsetMs.coerceAtLeast(0L)
+        val cleanExt = extension.lowercase(Locale.US).ifBlank { "jpg" }
+        return File(mediaDir, "${stem}_${safeOffset}.$cleanExt")
+    }
+
+    fun relativeAttachmentPath(audioFile: File, mediaFile: File): String {
+        return "$PROPS_DIR_NAME/$PROPS_MEDIA_DIR_NAME/${mediaFile.name}"
+    }
+
+    fun resolveAttachmentFile(audioFile: File, relativeAttachment: String?): File? {
+        if (relativeAttachment.isNullOrBlank()) return null
+        val normalized = relativeAttachment.replace('\\', '/').trimStart('/')
+        if (normalized.contains("..")) return null
+        val parent = audioFile.parentFile ?: return null
+        return File(parent, normalized)
     }
 
     fun encodeToJson(metadata: SidecarMetadataV2): String = json.encodeToString(metadata)

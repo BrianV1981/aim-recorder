@@ -1,6 +1,10 @@
 package com.aim.recorder.ui.screens
 
+import android.graphics.BitmapFactory
 import android.media.MediaPlayer
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,7 +29,10 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Save
@@ -51,11 +58,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aim.recorder.capture.RecordingSourceType
+import com.aim.recorder.storage.BookmarkPhotoHelper
 import com.aim.recorder.storage.RecordedEntry
 import com.aim.recorder.storage.RecordingBookmark
 import com.aim.recorder.storage.RecordingStorageManager
@@ -81,6 +92,7 @@ fun RecordingsFeedScreen(
     onRefresh: () -> Unit
 ) {
     val tokens = LocalAimTokens.current
+    val context = LocalContext.current
     val pulseGlobal = LocalMatrixScramblePulse.current
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf<RecordingSourceType?>(null) }
@@ -176,6 +188,106 @@ fun RecordingsFeedScreen(
     var editingOffsetDraftMs by remember { mutableLongStateOf(0L) }
     var editingNotesSnapshot by remember { mutableStateOf("") }
 
+    var pendingPhotoTargetEntry by remember { mutableStateOf<RecordedEntry?>(null) }
+    var pendingPhotoTargetIndex by remember { mutableIntStateOf(-1) }
+    var pendingPhotoTargetOffsetMs by remember { mutableLongStateOf(0L) }
+    var pendingPhotoCaptureFile by remember { mutableStateOf<File?>(null) }
+    var previewPhotoFile by remember { mutableStateOf<Pair<String, File>?>(null) }
+
+    val takeFeedPhotoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val file = pendingPhotoCaptureFile
+        val entry = pendingPhotoTargetEntry
+        pendingPhotoCaptureFile = null
+        if (success && file != null && file.exists() && entry != null) {
+            BookmarkPhotoHelper.compressFileInPlace(file)
+            storageManager.attachPhotoToBookmark(
+                entry = entry,
+                index = pendingPhotoTargetIndex,
+                offsetMs = pendingPhotoTargetOffsetMs,
+                jpegBytes = file.readBytes(),
+                labelIfNew = "Photo Evidence"
+            )
+            runCatching { file.delete() }
+            editingEntry = null
+            onRefresh()
+        } else {
+            file?.let { runCatching { it.delete() } }
+        }
+    }
+
+    val pickFeedPhotoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        val entry = pendingPhotoTargetEntry
+        if (uri != null && entry != null) {
+            val bytes = BookmarkPhotoHelper.compressUriToJpegBytes(context, uri)
+            if (bytes != null && bytes.isNotEmpty()) {
+                storageManager.attachPhotoToBookmark(
+                    entry = entry,
+                    index = pendingPhotoTargetIndex,
+                    offsetMs = pendingPhotoTargetOffsetMs,
+                    jpegBytes = bytes,
+                    labelIfNew = "Photo Evidence"
+                )
+                editingEntry = null
+                onRefresh()
+            }
+        }
+    }
+
+    previewPhotoFile?.let { (caption, photoFile) ->
+        val bitmap = remember(photoFile.absolutePath) {
+            runCatching {
+                val opts = BitmapFactory.Options().apply { inSampleSize = 1 }
+                BitmapFactory.decodeFile(photoFile.absolutePath, opts)?.asImageBitmap()
+            }.getOrNull()
+        }
+        AlertDialog(
+            onDismissRequest = { previewPhotoFile = null },
+            containerColor = tokens.card,
+            titleContentColor = tokens.textPrimary,
+            title = {
+                Text(
+                    text = caption,
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            text = {
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = caption,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(300.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                    )
+                } else {
+                    Text(
+                        text = "Unable to decode evidence photo: ${photoFile.name}",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 11.sp,
+                        color = tokens.statusError
+                    )
+                }
+            },
+            confirmButton = {
+                AimMatrixButton(
+                    text = "Close",
+                    onClick = { previewPhotoFile = null },
+                    shape = RoundedCornerShape(9.dp)
+                )
+            }
+        )
+    }
+
     editingEntry?.let { activeEntry ->
         val activeMeta = activeEntry.metadata
         if (activeMeta != null && editingBookmarkIndex in activeMeta.bookmarks.indices) {
@@ -243,6 +355,43 @@ fun RecordingsFeedScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = {
                                     editingOffsetDraftMs = currentPosMs.toLong().coerceIn(0L, maxDurMs)
+                                }
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AimMatrixOutlinedButton(
+                                text = "Snap Photo",
+                                icon = Icons.Outlined.PhotoCamera,
+                                iconSize = 14.dp,
+                                textColor = tokens.accentSecondary,
+                                fontSize = 11.sp,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    runCatching {
+                                        val pending = BookmarkPhotoHelper.createPendingCapture(context)
+                                        pendingPhotoTargetEntry = activeEntry
+                                        pendingPhotoTargetIndex = editingBookmarkIndex
+                                        pendingPhotoTargetOffsetMs = editingOffsetDraftMs
+                                        pendingPhotoCaptureFile = pending.file
+                                        takeFeedPhotoLauncher.launch(pending.contentUri)
+                                    }
+                                }
+                            )
+                            AimMatrixOutlinedButton(
+                                text = "Pick Photo",
+                                icon = Icons.Outlined.PhotoLibrary,
+                                iconSize = 14.dp,
+                                textColor = tokens.accent,
+                                fontSize = 11.sp,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    pendingPhotoTargetEntry = activeEntry
+                                    pendingPhotoTargetIndex = editingBookmarkIndex
+                                    pendingPhotoTargetOffsetMs = editingOffsetDraftMs
+                                    pickFeedPhotoLauncher.launch("image/*")
                                 }
                             )
                         }
@@ -498,6 +647,24 @@ fun RecordingsFeedScreen(
                                         onRefresh()
                                     }
                                 )
+                                AimMatrixOutlinedButton(
+                                    text = "+Photo",
+                                    icon = Icons.Outlined.PhotoCamera,
+                                    iconSize = 14.dp,
+                                    textColor = tokens.accentSecondary,
+                                    fontSize = 11.sp,
+                                    shape = RoundedCornerShape(8.dp),
+                                    onClick = {
+                                        runCatching {
+                                            val pending = BookmarkPhotoHelper.createPendingCapture(context)
+                                            pendingPhotoTargetEntry = entry
+                                            pendingPhotoTargetIndex = -1
+                                            pendingPhotoTargetOffsetMs = if (isThisLoaded) currentPosMs.toLong() else 0L
+                                            pendingPhotoCaptureFile = pending.file
+                                            takeFeedPhotoLauncher.launch(pending.contentUri)
+                                        }
+                                    }
+                                )
                             }
                             if (isThisLoaded) {
                                 AimMatrixOutlinedButton(
@@ -509,6 +676,30 @@ fun RecordingsFeedScreen(
                                     onClick = stopPlayback
                                 )
                             }
+                        }
+                    }
+
+                    meta?.location?.let { loc ->
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.LocationOn,
+                                contentDescription = null,
+                                tint = tokens.accentSecondary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = loc.label?.takeIf { it.isNotBlank() }
+                                    ?: String.format(Locale.US, "%.4f, %.4f", loc.lat, loc.lon),
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 10.sp,
+                                color = tokens.accentSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 
@@ -540,7 +731,7 @@ fun RecordingsFeedScreen(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = "${formatMs(mark.offsetMs)} · ${mark.label}",
+                                        text = "${formatMs(mark.offsetMs)} · ${mark.label}${if (!mark.attachment.isNullOrBlank()) " · IMG" else ""}",
                                         fontFamily = JetBrainsMonoFamily,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 11.sp,
@@ -588,6 +779,45 @@ fun RecordingsFeedScreen(
                                             contentDescription = "Remove bookmark",
                                             tint = tokens.statusError,
                                             modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        val attachedPhotos = meta.bookmarks.mapNotNull { mark ->
+                            val resolved = SidecarStorageContract.resolveAttachmentFile(entry.audioFile, mark.attachment)
+                            if (resolved != null && resolved.exists()) {
+                                ("${formatMs(mark.offsetMs)} · ${mark.label}") to resolved
+                            } else {
+                                null
+                            }
+                        }
+                        if (attachedPhotos.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                attachedPhotos.forEach { (caption, photoFile) ->
+                                    val thumb = remember(photoFile.absolutePath, photoFile.lastModified()) {
+                                        runCatching {
+                                            val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                                            BitmapFactory.decodeFile(photoFile.absolutePath, opts)?.asImageBitmap()
+                                        }.getOrNull()
+                                    }
+                                    if (thumb != null) {
+                                        Image(
+                                            bitmap = thumb,
+                                            contentDescription = caption,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(64.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .border(1.dp, tokens.accentSecondary.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                                                .clickable {
+                                                    pulseGlobal()
+                                                    previewPhotoFile = caption to photoFile
+                                                }
                                         )
                                     }
                                 }

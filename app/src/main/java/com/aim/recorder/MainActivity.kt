@@ -240,7 +240,7 @@ private fun AimRecorderAppShell(
                             )
                             Text(
                                 text = if (readiness.isAccessibilityLive) {
-                                    "Call Hook Armed · AAC-LC 48k"
+                                    "Call Hook Armed · ${appConfig.resolvedCodec().displayLabel}"
                                 } else {
                                     "Enable Accessibility in Calibrate"
                                 },
@@ -251,7 +251,7 @@ private fun AimRecorderAppShell(
                         }
                         AimMonospacePill(
                             text = when (telemetry.status) {
-                                CaptureStatus.IDLE -> "v0.4.0"
+                                CaptureStatus.IDLE -> "v0.5.0"
                                 CaptureStatus.PRE_ROLL_ARMED -> "PRE-ROLL"
                                 CaptureStatus.RECORDING, CaptureStatus.PAUSED -> telemetry.status.name
                             },

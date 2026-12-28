@@ -25,6 +25,9 @@ data class RecordingTelemetryState(
     val elapsedMs: Long = 0L,
     val preRollBufferedMs: Long = 0L,
     val preRollCapacityMs: Long = 60_000L,
+    val vadSkippedMs: Long = 0L,
+    val vadSkippingActive: Boolean = false,
+    val activeInputDeviceLabel: String = "Built-in Mic",
     val inputRmsDb: Float = -96f,
     val outputRmsDb: Float = -96f,
     val appliedAgcGainDb: Float = 0f,
@@ -110,7 +113,8 @@ object RecordingStateBus {
         audioSourceActive: String,
         codec: AudioCodecProfile,
         initialElapsedMs: Long,
-        triggerBookmark: RecordingBookmark?
+        triggerBookmark: RecordingBookmark?,
+        activeInputDeviceLabel: String = "Built-in Mic"
     ) {
         _state.update {
             it.copy(
@@ -122,6 +126,9 @@ object RecordingStateBus {
                 codec = codec,
                 elapsedMs = initialElapsedMs.coerceAtLeast(0L),
                 preRollBufferedMs = 0L,
+                vadSkippedMs = 0L,
+                vadSkippingActive = false,
+                activeInputDeviceLabel = activeInputDeviceLabel,
                 bookmarks = listOfNotNull(triggerBookmark),
                 lastError = null
             )
@@ -133,7 +140,8 @@ object RecordingStateBus {
         direction: CallDirection,
         peerLabel: String,
         audioSourceActive: String,
-        codec: AudioCodecProfile
+        codec: AudioCodecProfile,
+        activeInputDeviceLabel: String = "Built-in Mic"
     ) {
         _state.update {
             it.copy(
@@ -145,6 +153,9 @@ object RecordingStateBus {
                 codec = codec,
                 elapsedMs = 0L,
                 preRollBufferedMs = 0L,
+                vadSkippedMs = 0L,
+                vadSkippingActive = false,
+                activeInputDeviceLabel = activeInputDeviceLabel,
                 inputRmsDb = -96f,
                 outputRmsDb = -96f,
                 appliedAgcGainDb = 0f,
@@ -170,7 +181,9 @@ object RecordingStateBus {
         inputRmsDb: Float,
         outputRmsDb: Float,
         appliedAgcGainDb: Float,
-        normalizedLevel: Float
+        normalizedLevel: Float,
+        vadSkippedMs: Long = 0L,
+        vadSkippingActive: Boolean = false
     ) {
         _state.update { current ->
             if (current.status != CaptureStatus.RECORDING) return@update current
@@ -179,6 +192,8 @@ object RecordingStateBus {
                 inputRmsDb = inputRmsDb,
                 outputRmsDb = outputRmsDb,
                 appliedAgcGainDb = appliedAgcGainDb,
+                vadSkippedMs = vadSkippedMs.coerceAtLeast(0L),
+                vadSkippingActive = vadSkippingActive,
                 waveformBars = appendWaveformBar(current.waveformBars, normalizedLevel)
             )
         }
@@ -186,7 +201,8 @@ object RecordingStateBus {
 
     fun addLiveBookmark(
         label: String? = null,
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        attachment: String? = null
     ): RecordingBookmark? {
         var added: RecordingBookmark? = null
         _state.update { current ->
@@ -198,7 +214,8 @@ object RecordingStateBus {
             val bookmark = RecordingBookmark(
                 offsetMs = current.elapsedMs.coerceAtLeast(0L),
                 label = resolvedLabel,
-                createdAtIso = SidecarStorageContract.formatUtcIsoTimestamp(nowEpochMs)
+                createdAtIso = SidecarStorageContract.formatUtcIsoTimestamp(nowEpochMs),
+                attachment = attachment?.trim()?.takeIf { it.isNotEmpty() }
             )
             added = bookmark
             current.copy(bookmarks = (current.bookmarks + bookmark).sortedBy { it.offsetMs })
@@ -215,6 +232,8 @@ object RecordingStateBus {
                 peerLabel = "",
                 elapsedMs = 0L,
                 preRollBufferedMs = 0L,
+                vadSkippedMs = 0L,
+                vadSkippingActive = false,
                 inputRmsDb = -96f,
                 outputRmsDb = -96f,
                 appliedAgcGainDb = 0f,
