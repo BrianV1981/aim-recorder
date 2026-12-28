@@ -77,6 +77,7 @@ fun AimScrambleText(
     lineHeight: TextUnit = TextUnit.Unspecified,
     textAlign: TextAlign? = null,
     maxLines: Int = Int.MAX_VALUE,
+    softWrap: Boolean = true,
     overflow: TextOverflow = TextOverflow.Clip,
     scrambleOnTap: Boolean = true,
     scrambleOnMount: Boolean = true,
@@ -146,6 +147,7 @@ fun AimScrambleText(
         style = style,
         textAlign = textAlign,
         maxLines = maxLines,
+        softWrap = softWrap,
         overflow = overflow,
         modifier = tapModifier
     )

@@ -150,5 +150,26 @@ class SidecarMutationAndSearchTest {
         assertEquals(1, RecordingStorageManager.filterAndSearch(refreshed, "", RecordingSourceType.CELLULAR).size)
         assertEquals(1, RecordingStorageManager.filterAndSearch(refreshed, "Bob", RecordingSourceType.CELLULAR).size)
         assertEquals(0, RecordingStorageManager.filterAndSearch(refreshed, "Bob", RecordingSourceType.VOICE_MEMO).size)
+
+        // Adjust bookmark label & timestamp (including clamping to durationMs = 8000) and remove bookmark.
+        val refreshedMemo = refreshed.first { it.audioFile.name.startsWith("memo_") }
+        val edited = manager.updateBookmarkAt(
+            entry = refreshedMemo,
+            index = 0,
+            newOffsetMs = 99_000L, // exceeds 8000ms -> clamped to 8000ms, resorts after 5000ms
+            newLabel = "Final closing price"
+        )
+        assertNotNull(edited)
+        assertEquals(2, edited!!.bookmarks.size)
+        assertEquals(5_000L, edited.bookmarks[0].offsetMs)
+        assertEquals("Material quote", edited.bookmarks[0].label)
+        assertEquals(8_000L, edited.bookmarks[1].offsetMs)
+        assertEquals("Final closing price", edited.bookmarks[1].label)
+
+        val afterEditEntry = manager.listRecordings().first { it.audioFile.name.startsWith("memo_") }
+        val afterRemove = manager.removeBookmarkAt(afterEditEntry, index = 0)
+        assertNotNull(afterRemove)
+        assertEquals(1, afterRemove!!.bookmarks.size)
+        assertEquals("Final closing price", afterRemove.bookmarks[0].label)
     }
 }

@@ -416,7 +416,7 @@ private fun GuideAndThemeTab(
     }
 
     AimCoffeeSupportCard(
-        appTitleAndVersion = "A.I.M. RECORDER · v0.3.3 · MIT",
+        appTitleAndVersion = "A.I.M. RECORDER · v0.3.4 · MIT",
         description = "Built in the open for sovereign personal infrastructure. Free forever with zero subscriptions — buy Brian a coffee to fuel the A.I.M. Ecosystem.",
         onOpenCoffee = { openUrl("https://buymeacoffee.com/brianv1981") },
         onOpenGithub = { openUrl("https://github.com/BrianV1981/aim-recorder") },

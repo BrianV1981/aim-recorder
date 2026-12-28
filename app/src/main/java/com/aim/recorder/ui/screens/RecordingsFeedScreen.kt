@@ -1,6 +1,8 @@
 package com.aim.recorder.ui.screens
 
 import android.media.MediaPlayer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -26,6 +31,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -37,11 +43,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,7 +64,6 @@ import com.aim.recorder.ui.components.AimGlassCard
 import com.aim.recorder.ui.components.AimMatrixButton
 import com.aim.recorder.ui.components.AimMatrixChip
 import com.aim.recorder.ui.components.AimMatrixOutlinedButton
-import com.aim.recorder.ui.components.AimMonospacePill
 import com.aim.recorder.ui.components.AimSectionLabel
 import com.aim.recorder.ui.theme.InterFontFamily
 import com.aim.recorder.ui.theme.JetBrainsMonoFamily
@@ -161,6 +169,128 @@ fun RecordingsFeedScreen(
     }
 
     val storageManager = remember(storagePath) { RecordingStorageManager(File(storagePath)) }
+
+    var editingEntry by remember { mutableStateOf<RecordedEntry?>(null) }
+    var editingBookmarkIndex by remember { mutableIntStateOf(-1) }
+    var editingLabelDraft by remember { mutableStateOf("") }
+    var editingOffsetDraftMs by remember { mutableLongStateOf(0L) }
+    var editingNotesSnapshot by remember { mutableStateOf("") }
+
+    editingEntry?.let { activeEntry ->
+        val activeMeta = activeEntry.metadata
+        if (activeMeta != null && editingBookmarkIndex in activeMeta.bookmarks.indices) {
+            val maxDurMs = activeMeta.durationMs.coerceAtLeast(1_000L)
+            val isEditingCurrentPlaying = playingPath == activeEntry.audioFile.absolutePath
+            AlertDialog(
+                onDismissRequest = { editingEntry = null },
+                containerColor = tokens.card,
+                titleContentColor = tokens.textPrimary,
+                textContentColor = tokens.textSecondary,
+                title = {
+                    Text(
+                        text = "Adjust Bookmark",
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = editingLabelDraft,
+                            onValueChange = { editingLabelDraft = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Bookmark Label") }
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "TIMESTAMP",
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 10.sp,
+                                color = tokens.textMuted
+                            )
+                            Text(
+                                text = "${formatMs(editingOffsetDraftMs)} / ${formatMs(maxDurMs)}",
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = tokens.accent
+                            )
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(-5_000L to "-5s", -1_000L to "-1s", 1_000L to "+1s", 5_000L to "+5s").forEach { (delta, lbl) ->
+                                AimMatrixChip(
+                                    label = lbl,
+                                    selected = false,
+                                    onClick = {
+                                        editingOffsetDraftMs = (editingOffsetDraftMs + delta).coerceIn(0L, maxDurMs)
+                                    }
+                                )
+                            }
+                        }
+                        if (isEditingCurrentPlaying) {
+                            AimMatrixOutlinedButton(
+                                text = "Use Playhead (${formatMs(currentPosMs.toLong())})",
+                                textColor = tokens.accentSecondary,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    editingOffsetDraftMs = currentPosMs.toLong().coerceIn(0L, maxDurMs)
+                                }
+                            )
+                        }
+                    }
+                },
+                dismissButton = {
+                    AimMatrixButton(
+                        text = "Delete",
+                        icon = Icons.Outlined.Delete,
+                        iconSize = 15.dp,
+                        containerColor = tokens.statusError,
+                        contentColor = Color.White,
+                        shape = RoundedCornerShape(9.dp),
+                        fontSize = 12.sp,
+                        onClick = {
+                            storageManager.removeBookmarkAt(
+                                entry = activeEntry,
+                                index = editingBookmarkIndex,
+                                notesOverride = editingNotesSnapshot
+                            )
+                            editingEntry = null
+                            onRefresh()
+                        }
+                    )
+                },
+                confirmButton = {
+                    AimMatrixButton(
+                        text = "Save",
+                        icon = Icons.Outlined.Save,
+                        iconSize = 15.dp,
+                        shape = RoundedCornerShape(9.dp),
+                        fontSize = 12.sp,
+                        onClick = {
+                            storageManager.updateBookmarkAt(
+                                entry = activeEntry,
+                                index = editingBookmarkIndex,
+                                newOffsetMs = editingOffsetDraftMs,
+                                newLabel = editingLabelDraft,
+                                notesOverride = editingNotesSnapshot
+                            )
+                            editingEntry = null
+                            onRefresh()
+                        }
+                    )
+                }
+            )
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -385,7 +515,7 @@ fun RecordingsFeedScreen(
                     if (meta != null && meta.bookmarks.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "BOOKMARK JUMP MARKERS",
+                            text = "BOOKMARKS (TAP TO JUMP · EDIT OR REMOVE)",
                             fontFamily = JetBrainsMonoFamily,
                             fontSize = 10.sp,
                             color = tokens.accent
@@ -395,15 +525,72 @@ fun RecordingsFeedScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            meta.bookmarks.forEach { mark ->
-                                AimMonospacePill(
-                                    text = "${formatMs(mark.offsetMs)} · ${mark.label}",
-                                    accentColor = tokens.accentSecondary,
-                                    modifier = Modifier.clickable {
-                                        pulseGlobal()
-                                        startOrSeekPlayback(entry.audioFile, mark.offsetMs.toInt())
+                            meta.bookmarks.forEachIndexed { markIndex, mark ->
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(tokens.accentSecondary.copy(alpha = 0.14f))
+                                        .border(
+                                            1.dp,
+                                            tokens.accentSecondary.copy(alpha = 0.45f),
+                                            RoundedCornerShape(999.dp)
+                                        )
+                                        .padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "${formatMs(mark.offsetMs)} · ${mark.label}",
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp,
+                                        color = tokens.accentSecondary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.clickable {
+                                            pulseGlobal()
+                                            startOrSeekPlayback(entry.audioFile, mark.offsetMs.toInt())
+                                        }
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            pulseGlobal()
+                                            editingEntry = entry
+                                            editingBookmarkIndex = markIndex
+                                            editingLabelDraft = mark.label
+                                            editingOffsetDraftMs = mark.offsetMs
+                                            editingNotesSnapshot = notesDraft
+                                        },
+                                        modifier = Modifier.size(22.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Edit,
+                                            contentDescription = "Edit bookmark",
+                                            tint = tokens.accent,
+                                            modifier = Modifier.size(13.dp)
+                                        )
                                     }
-                                )
+                                    IconButton(
+                                        onClick = {
+                                            pulseGlobal()
+                                            storageManager.removeBookmarkAt(
+                                                entry = entry,
+                                                index = markIndex,
+                                                notesOverride = notesDraft
+                                            )
+                                            onRefresh()
+                                        },
+                                        modifier = Modifier.size(22.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Remove bookmark",
+                                            tint = tokens.statusError,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -424,21 +611,24 @@ fun RecordingsFeedScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = if (savedToast) "Saved to .props JSON" else "${meta.codec} · AGC +${meta.dspAgcDb} dB · ${meta.sha256.take(10)}",
                                 fontFamily = JetBrainsMonoFamily,
                                 fontSize = 10.sp,
-                                color = if (savedToast) tokens.statusOnline else tokens.textMuted
+                                color = if (savedToast) tokens.statusOnline else tokens.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
                             AimMatrixButton(
                                 text = "Save",
                                 icon = Icons.Outlined.Save,
-                                iconSize = 14.dp,
-                                fontSize = 11.sp,
-                                shape = RoundedCornerShape(8.dp),
+                                iconSize = 15.dp,
+                                fontSize = 12.sp,
+                                shape = RoundedCornerShape(10.dp),
                                 onClick = {
                                     storageManager.updateSidecarNotesAndBookmarks(entry, notesDraft, meta.bookmarks)
                                     savedToast = true

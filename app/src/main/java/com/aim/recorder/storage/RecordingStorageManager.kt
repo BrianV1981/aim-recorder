@@ -242,6 +242,50 @@ class RecordingStorageManager(
         return updated
     }
 
+    /**
+     * Atomically adjusts a bookmark's label and timestamp (clamped to 0..maxDurationMs) and re-sorts.
+     */
+    fun updateBookmarkAt(
+        entry: RecordedEntry,
+        index: Int,
+        newOffsetMs: Long,
+        newLabel: String,
+        notesOverride: String? = null
+    ): SidecarMetadataV2? {
+        val existing = entry.metadata ?: return null
+        if (index !in existing.bookmarks.indices) return existing
+        val maxMs = existing.durationMs.coerceAtLeast(0L)
+        val clampedOffset = if (maxMs > 0L) newOffsetMs.coerceIn(0L, maxMs) else newOffsetMs.coerceAtLeast(0L)
+        val oldMark = existing.bookmarks[index]
+        val resolvedLabel = newLabel.trim().ifEmpty { oldMark.label }
+        val updatedList = existing.bookmarks.toMutableList().apply {
+            this[index] = oldMark.copy(offsetMs = clampedOffset, label = resolvedLabel)
+        }
+        return updateSidecarNotesAndBookmarks(
+            entry = entry,
+            newNotes = notesOverride ?: existing.notes,
+            newBookmarks = updatedList
+        )
+    }
+
+    /**
+     * Atomically removes the bookmark at [index] from the recording's .props JSON sidecar.
+     */
+    fun removeBookmarkAt(
+        entry: RecordedEntry,
+        index: Int,
+        notesOverride: String? = null
+    ): SidecarMetadataV2? {
+        val existing = entry.metadata ?: return null
+        if (index !in existing.bookmarks.indices) return existing
+        val updatedList = existing.bookmarks.filterIndexed { i, _ -> i != index }
+        return updateSidecarNotesAndBookmarks(
+            entry = entry,
+            newNotes = notesOverride ?: existing.notes,
+            newBookmarks = updatedList
+        )
+    }
+
     fun listRecordings(limit: Int = 100): List<RecordedEntry> {
         if (!storageDir.exists() || !storageDir.isDirectory) return emptyList()
         val files = storageDir.listFiles() ?: return emptyList()

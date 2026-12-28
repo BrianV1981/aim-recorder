@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -224,6 +225,7 @@ fun AimMatrixButton(
         },
         enabled = enabled,
         modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
         colors = colors ?: ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor
@@ -243,6 +245,7 @@ fun AimMatrixButton(
             fontSize = fontSize,
             letterSpacing = letterSpacing,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
             scrambleOnTap = false,
             scrambleOnMount = false,
@@ -280,6 +283,7 @@ fun AimMatrixOutlinedButton(
         },
         enabled = enabled,
         modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         border = border,
         shape = shape
     ) {
@@ -295,6 +299,7 @@ fun AimMatrixOutlinedButton(
             fontWeight = fontWeight,
             fontSize = fontSize,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
             scrambleOnTap = false,
             scrambleOnMount = false,
