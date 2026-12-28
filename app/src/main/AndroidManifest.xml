@@ -60,6 +60,18 @@
             android:name=".capture.RecordingForegroundService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <!-- 1-Tap Field Voice Memo Quick Settings Tile -->
+        <service
+            android:name=".capture.FieldMemoTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_foreground"
+            android:label="@string/qs_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

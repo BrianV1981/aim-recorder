@@ -166,6 +166,82 @@ class RecordingStorageManager(
         )
     }
 
+    /**
+     * Post-hangup caller ID enrichment: when Android 12+ hides the phone number until
+     * CallLog writes the entry after hangup, atomically renames an unknown cellular file
+     * and updates its .props JSON sidecar with the resolved phoneNumber and contactName.
+     */
+    fun renameAndEnrichCallRecording(
+        finalized: FinalizedRecordingResult,
+        resolvedPhoneNumber: String?,
+        resolvedContactName: String?,
+        startedAtEpochMs: Long
+    ): FinalizedRecordingResult {
+        val currentAudio = finalized.audioFile ?: return finalized
+        val currentMeta = finalized.metadata ?: return finalized
+        if (!finalized.kept || resolvedPhoneNumber.isNullOrBlank()) return finalized
+
+        val codec = AudioCodecProfile.fromId(currentMeta.codec)
+        val newTarget = prepareAudioTarget(
+            startedAtEpochMs = startedAtEpochMs,
+            sourceType = RecordingSourceType.CELLULAR,
+            phoneNumber = resolvedPhoneNumber,
+            contactName = resolvedContactName,
+            codec = codec
+        )
+
+        val finalAudio = if (currentAudio.absolutePath != newTarget.absolutePath) {
+            if (currentAudio.renameTo(newTarget)) {
+                newTarget
+            } else {
+                runCatching {
+                    currentAudio.copyTo(newTarget, overwrite = true)
+                    currentAudio.delete()
+                    newTarget
+                }.getOrDefault(currentAudio)
+            }
+        } else {
+            currentAudio
+        }
+
+        val updatedMeta = currentMeta.copy(
+            phoneNumber = resolvedPhoneNumber,
+            contactName = resolvedContactName ?: currentMeta.contactName,
+            talkerPhone = resolvedPhoneNumber
+        )
+
+        val oldSidecar = finalized.sidecarFile
+        val newSidecar = SidecarStorageContract.sidecarFileForAudio(finalAudio)
+        SidecarStorageContract.writeSidecarAtomically(newSidecar, updatedMeta)
+        if (oldSidecar != null && oldSidecar.absolutePath != newSidecar.absolutePath) {
+            runCatching { oldSidecar.delete() }
+        }
+
+        return finalized.copy(
+            audioFile = finalAudio,
+            sidecarFile = newSidecar,
+            metadata = updatedMeta
+        )
+    }
+
+    /**
+     * Atomically updates inline notes and bookmarks in an existing recording's .props JSON sidecar.
+     */
+    fun updateSidecarNotesAndBookmarks(
+        entry: RecordedEntry,
+        newNotes: String,
+        newBookmarks: List<RecordingBookmark>
+    ): SidecarMetadataV2? {
+        val existing = entry.metadata ?: return null
+        val updated = existing.copy(
+            notes = newNotes.trim(),
+            bookmarks = newBookmarks.sortedBy { it.offsetMs }
+        )
+        val sidecarFile = entry.sidecarFile ?: SidecarStorageContract.sidecarFileForAudio(entry.audioFile)
+        SidecarStorageContract.writeSidecarAtomically(sidecarFile, updated)
+        return updated
+    }
+
     fun listRecordings(limit: Int = 100): List<RecordedEntry> {
         if (!storageDir.exists() || !storageDir.isDirectory) return emptyList()
         val files = storageDir.listFiles() ?: return emptyList()
@@ -199,6 +275,39 @@ class RecordingStorageManager(
         fun isSupportedAudioFile(fileName: String): Boolean {
             val ext = fileName.substringAfterLast('.', "").lowercase(Locale.US)
             return ext.isNotEmpty() && ext in SUPPORTED_EXTENSIONS
+        }
+
+        fun filterAndSearch(
+            entries: List<RecordedEntry>,
+            query: String,
+            sourceFilter: RecordingSourceType? = null
+        ): List<RecordedEntry> {
+            val q = query.trim().lowercase(Locale.US)
+            return entries.filter { entry ->
+                val meta = entry.metadata
+                val matchesSource = if (sourceFilter == null) {
+                    true
+                } else {
+                    meta?.sourceType.equals(sourceFilter.wireValue, ignoreCase = true) ||
+                        (meta == null && entry.audioFile.name.startsWith(
+                            when (sourceFilter) {
+                                RecordingSourceType.CELLULAR -> "phone_"
+                                RecordingSourceType.VOIP -> "voip_"
+                                RecordingSourceType.VOICE_MEMO -> "memo_"
+                            },
+                            ignoreCase = true
+                        ))
+                }
+                if (!matchesSource) return@filter false
+                if (q.isEmpty()) return@filter true
+
+                entry.audioFile.name.lowercase(Locale.US).contains(q) ||
+                    (meta?.contactName?.lowercase(Locale.US)?.contains(q) == true) ||
+                    (meta?.phoneNumber?.lowercase(Locale.US)?.contains(q) == true) ||
+                    (meta?.voipApp?.lowercase(Locale.US)?.contains(q) == true) ||
+                    (meta?.notes?.lowercase(Locale.US)?.contains(q) == true) ||
+                    (meta?.bookmarks?.any { it.label.lowercase(Locale.US).contains(q) } == true)
+            }
         }
 
         fun resolveActiveDirectory(

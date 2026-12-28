@@ -14,10 +14,13 @@ import android.content.pm.ServiceInfo
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.IBinder
 import android.os.Process
+import android.provider.CallLog
+import android.provider.ContactsContract
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -304,7 +307,7 @@ class RecordingForegroundService : Service() {
             val encodedResult = encoder.finish()
             encoderStarted = false
 
-            val finalized = storageManager.finalizeRecording(
+            var finalized = storageManager.finalizeRecording(
                 encoded = encodedResult,
                 request = RecordingFinalizationRequest(
                     sourceType = params.sourceType,
@@ -318,6 +321,22 @@ class RecordingForegroundService : Service() {
                     bookmarks = bookmarksSnapshot
                 )
             )
+
+            // Post-hangup CallLog enrichment: Android 12+ hides caller ID until CallLog inserts the row after hangup.
+            if (finalized.kept &&
+                params.sourceType == RecordingSourceType.CELLULAR &&
+                params.phoneNumber.isNullOrBlank()
+            ) {
+                val enriched = resolvePostHangupCallerInfo(params.startedAtEpochMs)
+                if (enriched != null) {
+                    finalized = storageManager.renameAndEnrichCallRecording(
+                        finalized = finalized,
+                        resolvedPhoneNumber = enriched.first,
+                        resolvedContactName = enriched.second,
+                        startedAtEpochMs = params.startedAtEpochMs
+                    )
+                }
+            }
 
             if (finalized.kept && finalized.audioFile != null && finalized.metadata != null) {
                 AimBackupHandshake.notifyRecordingFinalized(
@@ -400,6 +419,68 @@ class RecordingForegroundService : Service() {
             }
         }
         return null
+    }
+
+    private fun resolvePostHangupCallerInfo(callStartedAtEpochMs: Long): Pair<String, String?>? {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            return null
+        }
+
+        // Wait briefly for Android's dialer to commit the completed call row to CallLog.Calls.
+        val windowStartMs = (callStartedAtEpochMs - 15_000L).coerceAtLeast(0L)
+        for (attempt in 0 until 3) {
+            if (attempt > 0) {
+                runCatching { Thread.sleep(450L) }
+            }
+            val foundNumber = runCatching {
+                contentResolver.query(
+                    CallLog.Calls.CONTENT_URI,
+                    arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.DATE),
+                    "${CallLog.Calls.DATE} >= ?",
+                    arrayOf(windowStartMs.toString()),
+                    "${CallLog.Calls.DATE} DESC"
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val number = cursor.getString(0)?.trim().orEmpty()
+                        val cachedName = cursor.getString(1)?.trim().takeUnless { it.isNullOrEmpty() }
+                        if (number.isNotEmpty()) number to cachedName else null
+                    } else {
+                        null
+                    }
+                }
+            }.getOrNull()
+
+            if (foundNumber != null) {
+                val resolvedName = foundNumber.second ?: lookupContactDisplayName(foundNumber.first)
+                return foundNumber.first to resolvedName
+            }
+        }
+        return null
+    }
+
+    private fun lookupContactDisplayName(phoneNumber: String): String? {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            return null
+        }
+        return runCatching {
+            val uri = Uri.withAppendedPath(
+                ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+                Uri.encode(phoneNumber)
+            )
+            contentResolver.query(
+                uri,
+                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
     }
 
     private fun mapAndroidAudioSource(candidate: AudioSourceCandidate): Int = when (candidate) {
