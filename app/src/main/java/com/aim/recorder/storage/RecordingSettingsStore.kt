@@ -2,6 +2,7 @@ package com.aim.recorder.storage
 
 import com.aim.recorder.calibration.AudioSourceCandidate
 import com.aim.recorder.capture.RecordingRulesConfig
+import com.aim.recorder.capture.RecordingSourceType
 import com.aim.recorder.capture.RuleFilterMode
 import com.aim.recorder.dsp.DspConfig
 import kotlinx.serialization.SerialName
@@ -21,6 +22,7 @@ data class RecorderAppConfig(
     @SerialName("enable_high_pass") val enableHighPass: Boolean = true,
     @SerialName("enable_agc") val enableAgc: Boolean = true,
     @SerialName("agc_max_gain_db") val agcMaxGainDb: Int = 14,
+    @SerialName("call_agc_max_gain_db") val callAgcMaxGainDb: Int = 28,
     @SerialName("enable_limiter") val enableLimiter: Boolean = true,
     @SerialName("min_duration_ms") val minDurationMs: Long = 3_000L,
     @SerialName("record_unknown_numbers") val recordUnknownNumbers: Boolean = true,
@@ -35,15 +37,51 @@ data class RecorderAppConfig(
             it.wireName.equals(audioSource, ignoreCase = true)
         } ?: AudioSourceCandidate.VOICE_RECOGNITION
 
-    fun toDspConfig(sampleRateHz: Int = resolvedCodec().defaultSampleRateHz): DspConfig {
-        return DspConfig(
-            sampleRateHz = sampleRateHz,
-            enableHighPass = enableHighPass,
-            highPassCutoffHz = 80.0,
-            enableAgc = enableAgc,
-            agcMaxGainDb = agcMaxGainDb.coerceIn(6, 20).toFloat(),
-            enableLimiter = enableLimiter
-        )
+    fun effectiveAgcMaxGainDb(sourceType: RecordingSourceType): Int {
+        return when (sourceType) {
+            RecordingSourceType.CELLULAR,
+            RecordingSourceType.VOIP -> callAgcMaxGainDb.coerceIn(14, 34)
+
+            RecordingSourceType.VOICE_MEMO -> agcMaxGainDb.coerceIn(6, 20)
+        }
+    }
+
+    fun toDspConfig(
+        sourceType: RecordingSourceType = RecordingSourceType.VOICE_MEMO,
+        sampleRateHz: Int = resolvedCodec().defaultSampleRateHz
+    ): DspConfig {
+        return when (sourceType) {
+            RecordingSourceType.CELLULAR,
+            RecordingSourceType.VOIP -> DspConfig(
+                sampleRateHz = sampleRateHz,
+                enableHighPass = enableHighPass,
+                highPassCutoffHz = 80.0,
+                enableAgc = enableAgc,
+                agcTargetRmsDb = -18f,
+                agcMaxGainDb = callAgcMaxGainDb.coerceIn(14, 34).toFloat(),
+                agcNoiseGateDb = -64f,
+                agcAttackMs = 3f,
+                agcReleaseMs = 180f,
+                enableLimiter = enableLimiter,
+                limiterThreshold = 0.72f,
+                limiterCeiling = 0.89f
+            )
+
+            RecordingSourceType.VOICE_MEMO -> DspConfig(
+                sampleRateHz = sampleRateHz,
+                enableHighPass = enableHighPass,
+                highPassCutoffHz = 80.0,
+                enableAgc = enableAgc,
+                agcTargetRmsDb = -16f,
+                agcMaxGainDb = agcMaxGainDb.coerceIn(6, 20).toFloat(),
+                agcNoiseGateDb = -48f,
+                agcAttackMs = 5f,
+                agcReleaseMs = 250f,
+                enableLimiter = enableLimiter,
+                limiterThreshold = 0.85f,
+                limiterCeiling = 0.98f
+            )
+        }
     }
 
     fun toRulesConfig(): RecordingRulesConfig {

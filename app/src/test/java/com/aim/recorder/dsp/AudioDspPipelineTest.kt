@@ -1,5 +1,7 @@
 package com.aim.recorder.dsp
 
+import com.aim.recorder.capture.RecordingSourceType
+import com.aim.recorder.storage.RecorderAppConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -106,5 +108,52 @@ class AudioDspPipelineTest {
         for (i in fullScaleSine.indices) {
             assertTrue(abs(fullScaleSine[i].toInt() - bypassed[i].toInt()) <= 1)
         }
+    }
+
+    @Test
+    fun cellularCallProfileLiftsMinus45DbSpeechToMinus18LufsTargetWithoutHardClipping() {
+        val config = RecorderAppConfig()
+        val callDsp = config.toDspConfig(RecordingSourceType.CELLULAR, sampleRateHz = 32_000)
+        assertEquals(28f, callDsp.agcMaxGainDb, 0.01f)
+        assertEquals(-64f, callDsp.agcNoiseGateDb, 0.01f)
+        assertEquals(-18f, callDsp.agcTargetRmsDb, 0.01f)
+
+        val pipeline = AudioDspPipeline(callDsp)
+
+        // Simulate raw -45 dBFS Galaxy S23 cellular call speech (matches field A/B -43.4 / -47.3 dB)
+        var lastMetrics: DspFrameMetrics? = null
+        for (chunk in 0 until 15) {
+            val frame = sinePcm16(rmsDb = -45.0, freqHz = 700.0, sampleCount = 3_200)
+            lastMetrics = pipeline.processPcm16InPlace(frame)
+        }
+        val boosted = lastMetrics!!
+        assertTrue(
+            "Expected cellular output RMS near -18 dBFS (-21..-16 dB), was ${boosted.outputRmsDb} dBFS",
+            boosted.outputRmsDb in -21.0f..-16.0f
+        )
+        assertTrue("Expected AGC gain >= 24 dB, was ${boosted.appliedAgcGainDb} dB", boosted.appliedAgcGainDb >= 24f)
+
+        // Sudden loud near-end voice (-6 dBFS) must be bounded cleanly below -0.9 dBFS ceiling
+        val loudNearEnd = sinePcm16(rmsDb = -6.0, freqHz = 500.0, sampleCount = 3_200)
+        val (processedNearEnd, _) = pipeline.processPcm16(loudNearEnd)
+        val maxAbs = processedNearEnd.maxOf { abs(it.toInt()) }
+        val ceilingInt16 = (0.89f * 32767f).roundToInt() + 2
+        assertTrue("Near-end transient $maxAbs must stay <= $ceilingInt16", maxAbs <= ceilingInt16)
+    }
+
+    @Test
+    fun cellularCallProfileGatesSilenceBelowMinus64DbAndPreservesMemoProfile() {
+        val config = RecorderAppConfig()
+        val memoDsp = config.toDspConfig(RecordingSourceType.VOICE_MEMO, sampleRateHz = 32_000)
+        assertEquals(14f, memoDsp.agcMaxGainDb, 0.01f)
+        assertEquals(-48f, memoDsp.agcNoiseGateDb, 0.01f)
+
+        val callPipeline = AudioDspPipeline(config.toDspConfig(RecordingSourceType.CELLULAR, sampleRateHz = 32_000))
+        var metrics: DspFrameMetrics? = null
+        for (chunk in 0 until 10) {
+            val floorNoise = sinePcm16(rmsDb = -72.0, freqHz = 400.0, sampleCount = 3_200)
+            metrics = callPipeline.processPcm16InPlace(floorNoise)
+        }
+        assertTrue("Silence below -64 dB must stay ungated (< 1 dB gain), was ${metrics!!.appliedAgcGainDb}", metrics.appliedAgcGainDb < 1f)
     }
 }

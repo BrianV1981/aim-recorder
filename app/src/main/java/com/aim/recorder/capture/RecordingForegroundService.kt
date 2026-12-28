@@ -229,7 +229,11 @@ class RecordingForegroundService : Service() {
         }
 
         val (audioRecord, activeSource, sampleRateHz, minBufBytes) = opened
-        val dspConfig = appConfig.toDspConfig(sampleRateHz = sampleRateHz)
+        val dspConfig = appConfig.toDspConfig(
+            sourceType = params.sourceType,
+            sampleRateHz = sampleRateHz
+        )
+        val effectiveAgcDb = appConfig.effectiveAgcMaxGainDb(params.sourceType)
         val dspPipeline = AudioDspPipeline(dspConfig)
         val codecProfile = AudioCodecProfile.AAC_M4A
         val encoder = AacM4aEncoder(
@@ -317,7 +321,7 @@ class RecordingForegroundService : Service() {
                     voipApp = params.voipApp,
                     startedAtEpochMs = params.startedAtEpochMs,
                     audioSourceUsed = activeSource.wireName,
-                    dspAgcDb = appConfig.agcMaxGainDb,
+                    dspAgcDb = effectiveAgcDb,
                     bookmarks = bookmarksSnapshot
                 )
             )
@@ -429,10 +433,10 @@ class RecordingForegroundService : Service() {
         }
 
         // Wait briefly for Android's dialer to commit the completed call row to CallLog.Calls.
-        val windowStartMs = (callStartedAtEpochMs - 15_000L).coerceAtLeast(0L)
-        for (attempt in 0 until 3) {
+        val windowStartMs = (callStartedAtEpochMs - 30_000L).coerceAtLeast(0L)
+        for (attempt in 0 until 6) {
             if (attempt > 0) {
-                runCatching { Thread.sleep(450L) }
+                runCatching { Thread.sleep(500L) }
             }
             val foundNumber = runCatching {
                 contentResolver.query(
@@ -445,7 +449,11 @@ class RecordingForegroundService : Service() {
                     if (cursor.moveToFirst()) {
                         val number = cursor.getString(0)?.trim().orEmpty()
                         val cachedName = cursor.getString(1)?.trim().takeUnless { it.isNullOrEmpty() }
-                        if (number.isNotEmpty()) number to cachedName else null
+                        if (number.isNotEmpty() && !number.equals("unknown", ignoreCase = true)) {
+                            number to cachedName
+                        } else {
+                            null
+                        }
                     } else {
                         null
                     }
@@ -454,9 +462,11 @@ class RecordingForegroundService : Service() {
 
             if (foundNumber != null) {
                 val resolvedName = foundNumber.second ?: lookupContactDisplayName(foundNumber.first)
+                Log.i(TAG, "Post-hangup CallLog enriched caller (attempt=${attempt + 1})")
                 return foundNumber.first to resolvedName
             }
         }
+        Log.w(TAG, "Post-hangup CallLog did not find a caller number within 3s window")
         return null
     }
 

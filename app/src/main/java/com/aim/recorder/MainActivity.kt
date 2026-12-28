@@ -237,7 +237,7 @@ private fun AimRecorderAppShell(
                         )
                     }
                     AimMonospacePill(
-                        text = if (isCaptureBusy) telemetry.status.name else "v0.3.1",
+                        text = if (isCaptureBusy) telemetry.status.name else "v0.3.2",
                         accentColor = if (isCaptureBusy) tokens.statusError else tokens.accent,
                         leadingDot = true,
                         pulsing = isCaptureBusy || readiness.isAccessibilityLive

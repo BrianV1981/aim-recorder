@@ -254,10 +254,38 @@ private fun DspSettingsTab(
             onCheckedChange = { onConfigChanged(appConfig.copy(enableHighPass = it)) }
         )
         SettingSwitchRow(
-            title = "Adaptive Far-End AGC (+${appConfig.agcMaxGainDb} dB max)",
-            subtitle = "5 ms fast attack · 250 ms smooth release · -48 dBFS noise gate",
+            title = "Adaptive AGC Enabled",
+            subtitle = "Separate call (-18 LUFS target) and studio memo gain ceilings",
             checked = appConfig.enableAgc,
             onCheckedChange = { onConfigChanged(appConfig.copy(enableAgc = it)) }
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "CELLULAR / VOIP CALL AGC (+${appConfig.callAgcMaxGainDb} dB · -18 LUFS · -64 dB GATE)",
+            fontFamily = JetBrainsMonoFamily,
+            fontSize = 10.sp,
+            color = tokens.accent
+        )
+        Slider(
+            value = appConfig.callAgcMaxGainDb.toFloat(),
+            onValueChange = { value ->
+                onConfigChanged(appConfig.copy(callAgcMaxGainDb = value.roundToInt().coerceIn(14, 34)))
+            },
+            valueRange = 14f..34f,
+            steps = 19,
+            enabled = appConfig.enableAgc,
+            colors = SliderDefaults.colors(
+                thumbColor = tokens.accent,
+                activeTrackColor = tokens.accent
+            )
+        )
+
+        Text(
+            text = "FIELD VOICE MEMO AGC (+${appConfig.agcMaxGainDb} dB · CRISP STUDIO PROFILE)",
+            fontFamily = JetBrainsMonoFamily,
+            fontSize = 10.sp,
+            color = tokens.textMuted
         )
         Slider(
             value = appConfig.agcMaxGainDb.toFloat(),
@@ -268,8 +296,8 @@ private fun DspSettingsTab(
             steps = 13,
             enabled = appConfig.enableAgc,
             colors = SliderDefaults.colors(
-                thumbColor = tokens.accent,
-                activeTrackColor = tokens.accent
+                thumbColor = tokens.accentSecondary,
+                activeTrackColor = tokens.accentSecondary
             )
         )
         SettingSwitchRow(
@@ -394,7 +422,7 @@ private fun GuideAndThemeTab(
     }
 
     AimCoffeeSupportCard(
-        appTitleAndVersion = "A.I.M. RECORDER · v0.3.1 · MIT",
+        appTitleAndVersion = "A.I.M. RECORDER · v0.3.2 · MIT",
         description = "Built in the open for sovereign personal infrastructure. Free forever with zero subscriptions — buy Brian a coffee to fuel the A.I.M. Ecosystem.",
         onOpenCoffee = { openUrl("https://buymeacoffee.com/brianv1981") },
         onOpenGithub = { openUrl("https://github.com/BrianV1981/aim-recorder") },
