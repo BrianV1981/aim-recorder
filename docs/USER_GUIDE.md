@@ -100,7 +100,15 @@ Enable or disable in `Settings → Capture → Public Automation Intent API` (de
 
 ---
 
-## 7. Reviewing Feed, Bookmarks & Inline Notes
+## 7. Wear OS Companion App (`com.aim.recorder.wear`, `v0.7.0`)
+
+- **Standalone Offline Wrist Memo Recorder + Wear Tile:** Install `aim-recorder-wear-v0.7.0-debug.apk` on your **Samsung Galaxy Watch** or **Pixel Watch** (Wear OS 3+, `minSdk 30`). Add the **A.I.M. Wrist Memo** Tile for 1-swipe offline `AAC-LC (.m4a @ 48 kbps)` wrist capture with haptic start/bookmark/stop confirmation.
+- **100% FOSS Bluetooth RFCOMM Sync (Zero Play Services):** Enable **Wear OS Companion Bridge** in `Settings → Capture` on your phone. When your watch is paired via Bluetooth, offline wrist memos transfer automatically with CRC-32 chunk verification and SHA-256 deduplication straight into `/storage/emulated/0/Documents/AIMRecorder/All/` + `.props/*.json` (preserving wrist bookmarks, sealing into the provenance chain, and triggering `aim-mobile-backup`).
+- **Live Phone-Call Wrist Remote:** During an active phone call or memo, your watch mirrors live elapsed time and bookmark count with 1-tap **Pause / +Mark / Stop** wrist controls.
+
+---
+
+## 8. Reviewing Feed, Bookmarks & Inline Notes
 
 - **Reviewing in the Feed Tab:** Search by caller, filename, note text, or bookmark label; tap any recording to scrub playback, jump directly to bookmark markers, inspect geotags & evidence photo thumbnails, toggle Private Vault protection, nudge/rename/delete bookmarks inline, or save inline notes directly into `.props/<stem>.json`.
 

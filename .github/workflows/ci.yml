@@ -35,20 +35,24 @@ jobs:
       - name: Ensure gradlew is executable
         run: chmod +x gradlew
 
-      - name: Run pure-JVM unit tests and assemble debug APK
-        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace --console=plain
+      - name: Run pure-JVM unit tests and assemble phone + wear debug APKs
+        run: ./gradlew :wear-protocol:test :app:testDebugUnitTest :wear:testDebugUnitTest :app:assembleDebug :wear:assembleDebug --no-daemon --stacktrace --console=plain
 
       - name: Upload unit test report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-results
-          path: app/build/reports/tests/testDebugUnitTest/
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            wear-protocol/build/reports/tests/test/
           if-no-files-found: ignore
 
-      - name: Upload debug APK
+      - name: Upload debug APKs (Phone + Wear OS)
         uses: actions/upload-artifact@v4
         with:
-          name: aim-recorder-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: aim-recorder-debug-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            wear/build/outputs/apk/debug/*.apk
           if-no-files-found: error

@@ -30,4 +30,4 @@ plugins {
 }
 
 rootProject.name = "AIMRecorder"
-include(":app")
+include(":app", ":wear-protocol", ":wear")

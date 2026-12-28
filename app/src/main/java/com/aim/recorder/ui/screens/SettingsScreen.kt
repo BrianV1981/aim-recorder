@@ -3,6 +3,7 @@ package com.aim.recorder.ui.screens
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -47,6 +48,7 @@ import com.aim.recorder.capture.AudioInputRouter
 import com.aim.recorder.capture.OneShotLocationResolver
 import com.aim.recorder.capture.RuleFilterMode
 import com.aim.recorder.capture.ShakeSensitivity
+import com.aim.recorder.capture.WearCompanionBridgeService
 import com.aim.recorder.codec.OpusOggEncoder
 import com.aim.recorder.dsp.PreRollRingBuffer
 import com.aim.recorder.dsp.SilenceSkipVadConfig
@@ -169,6 +171,14 @@ private fun CaptureSettingsTab(
     ) { results ->
         val granted = results.values.any { it }
         onConfigChanged(appConfig.copy(optInGeotagging = granted))
+    }
+    val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        onConfigChanged(appConfig.copy(wearCompanionBridgeEnabled = granted))
+        if (granted) {
+            WearCompanionBridgeService.start(context)
+        }
     }
 
     AimGlassCard {
@@ -313,6 +323,26 @@ private fun CaptureSettingsTab(
             subtitle = "Accept Tasker, MacroDroid, Bluetooth-button & Android Auto broadcast triggers",
             checked = appConfig.automationApiEnabled,
             onCheckedChange = { onConfigChanged(appConfig.copy(automationApiEnabled = it)) }
+        )
+        SettingSwitchRow(
+            title = "Wear OS Companion Bridge (Galaxy / Pixel Watch)",
+            subtitle = "100% FOSS Bluetooth RFCOMM sync for offline wrist memos & live call wrist remote",
+            checked = appConfig.wearCompanionBridgeEnabled,
+            onCheckedChange = { enabled ->
+                if (enabled) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        !WearCompanionBridgeService.hasBluetoothConnectPermission(context)
+                    ) {
+                        bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                    } else {
+                        onConfigChanged(appConfig.copy(wearCompanionBridgeEnabled = true))
+                        WearCompanionBridgeService.start(context)
+                    }
+                } else {
+                    onConfigChanged(appConfig.copy(wearCompanionBridgeEnabled = false))
+                    WearCompanionBridgeService.stop(context)
+                }
+            }
         )
     }
 
@@ -848,7 +878,7 @@ private fun GuideAndThemeTab(
     }
 
     AimCoffeeSupportCard(
-        appTitleAndVersion = "A.I.M. RECORDER · v0.6.0 · MIT",
+        appTitleAndVersion = "A.I.M. RECORDER · v0.7.0 · MIT",
         description = "Built in the open for sovereign personal infrastructure. Free forever with zero subscriptions — buy Brian a coffee to fuel the A.I.M. Ecosystem.",
         onOpenCoffee = { openUrl("https://buymeacoffee.com/brianv1981") },
         onOpenGithub = { openUrl("https://github.com/BrianV1981/aim-recorder") },

@@ -67,7 +67,8 @@ data class RecorderAppConfig(
     @SerialName("standalone_sync_username") val standaloneSyncUsername: String = "",
     @SerialName("standalone_sync_secret") val standaloneSyncSecret: String = "",
     @SerialName("standalone_sync_encrypt_enabled") val standaloneSyncEncryptEnabled: Boolean = true,
-    @SerialName("standalone_sync_passphrase") val standaloneSyncPassphrase: String = ""
+    @SerialName("standalone_sync_passphrase") val standaloneSyncPassphrase: String = "",
+    @SerialName("wear_companion_bridge_enabled") val wearCompanionBridgeEnabled: Boolean = false
 ) {
     fun resolvedCodec(): AudioCodecProfile = AudioCodecProfile.fromId(codecId)
 

@@ -351,7 +351,7 @@ private fun AimRecorderAppShell(
                         }
                         AimMonospacePill(
                             text = when (telemetry.status) {
-                                CaptureStatus.IDLE -> "v0.6.0"
+                                CaptureStatus.IDLE -> "v0.7.0"
                                 CaptureStatus.PRE_ROLL_ARMED -> "PRE-ROLL"
                                 CaptureStatus.RECORDING, CaptureStatus.PAUSED -> telemetry.status.name
                             },

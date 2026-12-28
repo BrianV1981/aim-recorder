@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wear_app_name">A.I.M. Recorder</string>
+    <string name="wear_tile_label">A.I.M. Wrist Memo</string>
+    <string name="wear_tile_description">1-tap offline wrist voice memo capture &amp; live phone-call remote.</string>
+</resources>
