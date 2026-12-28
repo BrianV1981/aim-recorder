@@ -1,8 +1,5 @@
 package com.aim.recorder.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -24,8 +20,6 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -37,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -49,12 +42,16 @@ import com.aim.recorder.capture.RecordingSourceType
 import com.aim.recorder.capture.RecordingTelemetryState
 import com.aim.recorder.ui.components.AimGlassCard
 import com.aim.recorder.ui.components.AimInfoBubble
+import com.aim.recorder.ui.components.AimMatrixButton
+import com.aim.recorder.ui.components.AimMatrixChip
+import com.aim.recorder.ui.components.AimMatrixOutlinedButton
 import com.aim.recorder.ui.components.AimMonospacePill
 import com.aim.recorder.ui.components.AimSectionLabel
 import com.aim.recorder.ui.components.LiveWaveformCanvas
 import com.aim.recorder.ui.theme.InterFontFamily
 import com.aim.recorder.ui.theme.JetBrainsMonoFamily
 import com.aim.recorder.ui.theme.LocalAimTokens
+import com.aim.recorder.ui.theme.LocalMatrixScramblePulse
 import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -66,6 +63,7 @@ fun VoiceMemoStudioScreen(
 ) {
     val context = LocalContext.current
     val tokens = LocalAimTokens.current
+    val pulseGlobal = LocalMatrixScramblePulse.current
     var memoTitle by remember { mutableStateOf("") }
     var customMarkLabel by remember { mutableStateOf("") }
     val isActive = telemetry.status != CaptureStatus.IDLE
@@ -127,7 +125,15 @@ fun VoiceMemoStudioScreen(
                     label = { Text("Memo Title (Optional)") }
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                Button(
+                AimMatrixButton(
+                    text = "Start 1-Tap Field Memo",
+                    icon = Icons.Outlined.Mic,
+                    iconSize = 20.dp,
+                    fontSize = 15.sp,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
                     onClick = {
                         if (!hasMicPermission) {
                             onRequestMicPermission()
@@ -138,61 +144,37 @@ fun VoiceMemoStudioScreen(
                                 memoSlug = memoTitle.trim().ifEmpty { "field_memo" }
                             )
                         }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = tokens.accent,
-                        contentColor = tokens.accentFg
-                    ),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Outlined.Mic, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Start 1-Tap Field Memo",
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
-                    )
-                }
+                    }
+                )
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = { RecordingForegroundService.togglePause(context) },
+                    AimMatrixOutlinedButton(
+                        text = if (telemetry.status == CaptureStatus.PAUSED) "Resume" else "Pause",
+                        icon = if (telemetry.status == CaptureStatus.PAUSED) {
+                            Icons.Outlined.PlayArrow
+                        } else {
+                            Icons.Outlined.Pause
+                        },
+                        fontSize = 12.sp,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (telemetry.status == CaptureStatus.PAUSED) {
-                                Icons.Outlined.PlayArrow
-                            } else {
-                                Icons.Outlined.Pause
-                            },
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (telemetry.status == CaptureStatus.PAUSED) "Resume" else "Pause", fontSize = 12.sp)
-                    }
+                        onClick = { RecordingForegroundService.togglePause(context) }
+                    )
 
-                    Button(
-                        onClick = { RecordingForegroundService.stopRecording(context) },
+                    AimMatrixButton(
+                        text = "Stop & Save",
+                        icon = Icons.Outlined.Stop,
+                        iconSize = 16.dp,
+                        containerColor = tokens.statusError,
+                        contentColor = Color.White,
+                        fontSize = 12.sp,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = tokens.statusError,
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Stop & Save", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
+                        onClick = { RecordingForegroundService.stopRecording(context) }
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -208,19 +190,14 @@ fun VoiceMemoStudioScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     quickMarkPresets.forEach { preset ->
-                        Text(
-                            text = "+ $preset",
-                            fontFamily = JetBrainsMonoFamily,
-                            fontSize = 11.sp,
-                            color = tokens.accentSecondary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(tokens.input)
-                                .border(1.dp, tokens.accentSecondary.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
-                                .clickable {
-                                    RecordingForegroundService.addBookmark(context, preset)
-                                }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        AimMatrixChip(
+                            label = "+ $preset",
+                            selected = false,
+                            shape = RoundedCornerShape(999.dp),
+                            accentColor = tokens.accentSecondary,
+                            onClick = {
+                                RecordingForegroundService.addBookmark(context, preset)
+                            }
                         )
                     }
                 }
@@ -240,6 +217,7 @@ fun VoiceMemoStudioScreen(
                     )
                     OutlinedButton(
                         onClick = {
+                            pulseGlobal()
                             RecordingForegroundService.addBookmark(context, customMarkLabel.trim().ifEmpty { null })
                             customMarkLabel = ""
                         },

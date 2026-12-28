@@ -1,8 +1,6 @@
 package com.aim.recorder.ui.screens
 
 import android.media.MediaPlayer
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,11 +26,8 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -47,7 +42,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,11 +52,15 @@ import com.aim.recorder.storage.RecordingBookmark
 import com.aim.recorder.storage.RecordingStorageManager
 import com.aim.recorder.storage.SidecarStorageContract
 import com.aim.recorder.ui.components.AimGlassCard
+import com.aim.recorder.ui.components.AimMatrixButton
+import com.aim.recorder.ui.components.AimMatrixChip
+import com.aim.recorder.ui.components.AimMatrixOutlinedButton
 import com.aim.recorder.ui.components.AimMonospacePill
 import com.aim.recorder.ui.components.AimSectionLabel
 import com.aim.recorder.ui.theme.InterFontFamily
 import com.aim.recorder.ui.theme.JetBrainsMonoFamily
 import com.aim.recorder.ui.theme.LocalAimTokens
+import com.aim.recorder.ui.theme.LocalMatrixScramblePulse
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
@@ -75,6 +73,7 @@ fun RecordingsFeedScreen(
     onRefresh: () -> Unit
 ) {
     val tokens = LocalAimTokens.current
+    val pulseGlobal = LocalMatrixScramblePulse.current
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf<RecordingSourceType?>(null) }
     var expandedPath by remember { mutableStateOf<String?>(null) }
@@ -179,7 +178,10 @@ fun RecordingsFeedScreen(
                 ) {
                     AimSectionLabel(text = "Recordings (${filtered.size})")
                     IconButton(
-                        onClick = onRefresh,
+                        onClick = {
+                            pulseGlobal()
+                            onRefresh()
+                        },
                         modifier = Modifier.size(28.dp)
                     ) {
                         Icon(
@@ -206,24 +208,28 @@ fun RecordingsFeedScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    FilterChipItem(
+                    AimMatrixChip(
                         label = "All",
                         selected = selectedFilter == null,
+                        shape = RoundedCornerShape(999.dp),
                         onClick = { selectedFilter = null }
                     )
-                    FilterChipItem(
+                    AimMatrixChip(
                         label = "Calls",
                         selected = selectedFilter == RecordingSourceType.CELLULAR,
+                        shape = RoundedCornerShape(999.dp),
                         onClick = { selectedFilter = RecordingSourceType.CELLULAR }
                     )
-                    FilterChipItem(
+                    AimMatrixChip(
                         label = "VoIP",
                         selected = selectedFilter == RecordingSourceType.VOIP,
+                        shape = RoundedCornerShape(999.dp),
                         onClick = { selectedFilter = RecordingSourceType.VOIP }
                     )
-                    FilterChipItem(
+                    AimMatrixChip(
                         label = "Memos",
                         selected = selectedFilter == RecordingSourceType.VOICE_MEMO,
+                        shape = RoundedCornerShape(999.dp),
                         onClick = { selectedFilter = RecordingSourceType.VOICE_MEMO }
                     )
                 }
@@ -296,6 +302,7 @@ fun RecordingsFeedScreen(
                     }
                     IconButton(
                         onClick = {
+                            pulseGlobal()
                             expandedPath = path
                             startOrSeekPlayback(entry.audioFile, null)
                         },
@@ -343,7 +350,12 @@ fun RecordingsFeedScreen(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (meta != null) {
-                                OutlinedButton(
+                                AimMatrixOutlinedButton(
+                                    text = "+Mark",
+                                    icon = Icons.Outlined.BookmarkAdd,
+                                    iconSize = 14.dp,
+                                    fontSize = 11.sp,
+                                    shape = RoundedCornerShape(8.dp),
                                     onClick = {
                                         val offset = if (isThisLoaded) currentPosMs.toLong() else 0L
                                         val nextIndex = meta.bookmarks.size + 1
@@ -354,23 +366,18 @@ fun RecordingsFeedScreen(
                                         )
                                         storageManager.updateSidecarNotesAndBookmarks(entry, notesDraft, updatedMarks)
                                         onRefresh()
-                                    },
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Icon(Icons.Outlined.BookmarkAdd, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("+Mark", fontSize = 11.sp)
-                                }
+                                    }
+                                )
                             }
                             if (isThisLoaded) {
-                                OutlinedButton(
-                                    onClick = stopPlayback,
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Stop", fontSize = 11.sp)
-                                }
+                                AimMatrixOutlinedButton(
+                                    text = "Stop",
+                                    icon = Icons.Outlined.Stop,
+                                    iconSize = 14.dp,
+                                    fontSize = 11.sp,
+                                    shape = RoundedCornerShape(8.dp),
+                                    onClick = stopPlayback
+                                )
                             }
                         }
                     }
@@ -393,6 +400,7 @@ fun RecordingsFeedScreen(
                                     text = "${formatMs(mark.offsetMs)} · ${mark.label}",
                                     accentColor = tokens.accentSecondary,
                                     modifier = Modifier.clickable {
+                                        pulseGlobal()
                                         startOrSeekPlayback(entry.audioFile, mark.offsetMs.toInt())
                                     }
                                 )
@@ -425,22 +433,18 @@ fun RecordingsFeedScreen(
                                 fontSize = 10.sp,
                                 color = if (savedToast) tokens.statusOnline else tokens.textMuted
                             )
-                            Button(
+                            AimMatrixButton(
+                                text = "Save",
+                                icon = Icons.Outlined.Save,
+                                iconSize = 14.dp,
+                                fontSize = 11.sp,
+                                shape = RoundedCornerShape(8.dp),
                                 onClick = {
                                     storageManager.updateSidecarNotesAndBookmarks(entry, notesDraft, meta.bookmarks)
                                     savedToast = true
                                     onRefresh()
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = tokens.accent,
-                                    contentColor = tokens.accentFg
-                                ),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(14.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Save", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
+                                }
+                            )
                         }
                     }
                 }
@@ -449,28 +453,6 @@ fun RecordingsFeedScreen(
 
         item { Spacer(modifier = Modifier.height(16.dp)) }
     }
-}
-
-@Composable
-private fun FilterChipItem(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val tokens = LocalAimTokens.current
-    Text(
-        text = label,
-        fontFamily = JetBrainsMonoFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        color = if (selected) tokens.accentFg else tokens.textSecondary,
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) tokens.accent else tokens.input)
-            .border(1.dp, if (selected) tokens.accent else tokens.borderHairline, RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 5.dp)
-    )
 }
 
 private fun formatMs(ms: Long): String {

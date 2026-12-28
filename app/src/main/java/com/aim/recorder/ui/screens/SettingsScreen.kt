@@ -45,14 +45,18 @@ import com.aim.recorder.storage.SidecarStorageContract
 import com.aim.recorder.ui.components.AimCoffeeSupportCard
 import com.aim.recorder.ui.components.AimGlassCard
 import com.aim.recorder.ui.components.AimInfoBubble
+import com.aim.recorder.ui.components.AimMatrixChip
 import com.aim.recorder.ui.components.AimMonospacePill
 import com.aim.recorder.ui.components.AimSectionLabel
 import com.aim.recorder.ui.components.AimSovereignHeroCard
 import com.aim.recorder.ui.components.AimThemeSwatchGrid
+import com.aim.recorder.ui.theme.AimMatrixScramble
+import com.aim.recorder.ui.theme.AimScrambleText
 import com.aim.recorder.ui.theme.AimUiTheme
 import com.aim.recorder.ui.theme.InterFontFamily
 import com.aim.recorder.ui.theme.JetBrainsMonoFamily
 import com.aim.recorder.ui.theme.LocalAimTokens
+import com.aim.recorder.ui.theme.LocalMatrixScramblePulse
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -62,8 +66,10 @@ fun SettingsScreen(
     onConfigChanged: (RecorderAppConfig) -> Unit
 ) {
     val tokens = LocalAimTokens.current
+    val pulseGlobal = LocalMatrixScramblePulse.current
     val tabs = remember { listOf("Capture", "DSP", "Rules", "Guide") }
     var selectedTab by remember { mutableIntStateOf(0) }
+    var subTabPressTick by remember { mutableIntStateOf(0) }
 
     Column(
         modifier = Modifier
@@ -83,19 +89,28 @@ fun SettingsScreen(
         ) {
             tabs.forEachIndexed { idx, label ->
                 val active = selectedTab == idx
-                Text(
+                AimScrambleText(
                     text = label.uppercase(),
+                    triggerKey = if (active) subTabPressTick else 0,
+                    color = if (active) tokens.accentFg else tokens.textMuted,
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.sp,
-                    color = if (active) tokens.accentFg else tokens.textMuted,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 1,
+                    scrambleOnTap = false,
+                    scrambleOnMount = false,
+                    stepIncrement = AimMatrixScramble.BUTTON_STEP,
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(9.dp))
                         .background(if (active) tokens.accent else tokens.panel)
-                        .clickable { selectedTab = idx }
-                        .padding(vertical = 8.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        .clickable {
+                            selectedTab = idx
+                            subTabPressTick++
+                            pulseGlobal()
+                        }
+                        .padding(vertical = 8.dp)
                 )
             }
         }
@@ -166,17 +181,10 @@ private fun CaptureSettingsTab(
         ) {
             AudioSourceCandidate.entries.forEach { candidate ->
                 val selected = appConfig.resolvedAudioSource() == candidate
-                Text(
-                    text = candidate.displayName,
-                    fontFamily = JetBrainsMonoFamily,
-                    fontSize = 11.sp,
-                    color = if (selected) tokens.accentFg else tokens.textSecondary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) tokens.accent else tokens.input)
-                        .border(1.dp, if (selected) tokens.accent else tokens.borderHairline, RoundedCornerShape(8.dp))
-                        .clickable { onConfigChanged(appConfig.copy(audioSource = candidate.wireName)) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                AimMatrixChip(
+                    label = candidate.displayName,
+                    selected = selected,
+                    onClick = { onConfigChanged(appConfig.copy(audioSource = candidate.wireName)) }
                 )
             }
         }
@@ -192,17 +200,10 @@ private fun CaptureSettingsTab(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(0L to "Off", 3_000L to "3s", 5_000L to "5s", 10_000L to "10s").forEach { (ms, label) ->
                 val selected = appConfig.minDurationMs == ms
-                Text(
-                    text = label,
-                    fontFamily = JetBrainsMonoFamily,
-                    fontSize = 11.sp,
-                    color = if (selected) tokens.accentFg else tokens.textSecondary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) tokens.accent else tokens.input)
-                        .border(1.dp, if (selected) tokens.accent else tokens.borderHairline, RoundedCornerShape(8.dp))
-                        .clickable { onConfigChanged(appConfig.copy(minDurationMs = ms)) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                AimMatrixChip(
+                    label = label,
+                    selected = selected,
+                    onClick = { onConfigChanged(appConfig.copy(minDurationMs = ms)) }
                 )
             }
         }
@@ -336,17 +337,10 @@ private fun RulesSettingsTab(
                 RuleFilterMode.BLOCKLIST_EXCLUDE to "Blocklist Exclude"
             ).forEach { (mode, label) ->
                 val selected = appConfig.filterMode.equals(mode.name, ignoreCase = true)
-                Text(
-                    text = label,
-                    fontFamily = JetBrainsMonoFamily,
-                    fontSize = 11.sp,
-                    color = if (selected) tokens.accentFg else tokens.textSecondary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) tokens.accent else tokens.input)
-                        .border(1.dp, if (selected) tokens.accent else tokens.borderHairline, RoundedCornerShape(8.dp))
-                        .clickable { onConfigChanged(appConfig.copy(filterMode = mode.name)) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                AimMatrixChip(
+                    label = label,
+                    selected = selected,
+                    onClick = { onConfigChanged(appConfig.copy(filterMode = mode.name)) }
                 )
             }
         }
@@ -422,7 +416,7 @@ private fun GuideAndThemeTab(
     }
 
     AimCoffeeSupportCard(
-        appTitleAndVersion = "A.I.M. RECORDER · v0.3.2 · MIT",
+        appTitleAndVersion = "A.I.M. RECORDER · v0.3.3 · MIT",
         description = "Built in the open for sovereign personal infrastructure. Free forever with zero subscriptions — buy Brian a coffee to fuel the A.I.M. Ecosystem.",
         onOpenCoffee = { openUrl("https://buymeacoffee.com/brianv1981") },
         onOpenGithub = { openUrl("https://github.com/BrianV1981/aim-recorder") },
@@ -486,6 +480,7 @@ private fun SettingSwitchRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     val tokens = LocalAimTokens.current
+    val pulseGlobal = LocalMatrixScramblePulse.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -510,7 +505,10 @@ private fun SettingSwitchRow(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = {
+                pulseGlobal()
+                onCheckedChange(it)
+            },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = tokens.accentFg,
                 checkedTrackColor = tokens.accent

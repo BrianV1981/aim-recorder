@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -28,14 +27,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,12 +53,17 @@ import com.aim.recorder.capture.AimCallListenerService
 import com.aim.recorder.storage.RecorderAppConfig
 import com.aim.recorder.ui.components.AimGlassCard
 import com.aim.recorder.ui.components.AimInfoBubble
+import com.aim.recorder.ui.components.AimMatrixButton
+import com.aim.recorder.ui.components.AimMatrixOutlinedButton
 import com.aim.recorder.ui.components.AimMonospacePill
 import com.aim.recorder.ui.components.AimSectionLabel
 import com.aim.recorder.ui.components.LiveWaveformCanvas
+import com.aim.recorder.ui.theme.AimMatrixScramble
+import com.aim.recorder.ui.theme.AimScrambleText
 import com.aim.recorder.ui.theme.InterFontFamily
 import com.aim.recorder.ui.theme.JetBrainsMonoFamily
 import com.aim.recorder.ui.theme.LocalAimTokens
+import com.aim.recorder.ui.theme.LocalMatrixScramblePulse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -89,6 +91,7 @@ fun CalibrationWizardScreen(
 ) {
     val context = LocalContext.current
     val tokens = LocalAimTokens.current
+    val pulseGlobal = LocalMatrixScramblePulse.current
     val scope = rememberCoroutineScope()
 
     var isRunning by remember { mutableStateOf(false) }
@@ -97,6 +100,7 @@ fun CalibrationWizardScreen(
     var recommendation by remember { mutableStateOf<CalibrationRecommendation?>(null) }
     var appliedBanner by remember { mutableStateOf(false) }
     var adbCopied by remember { mutableStateOf(false) }
+    var adbCopyNonce by remember { mutableIntStateOf(0) }
 
     Column(
         modifier = Modifier
@@ -145,11 +149,20 @@ fun CalibrationWizardScreen(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
-            Button(
+            AimMatrixButton(
+                text = when {
+                    isRunning -> "Calibrating Handset..."
+                    isCaptureBusy -> "Stop Active Recording First"
+                    else -> "Run 10-Second Calibration Sweep"
+                },
+                icon = Icons.Outlined.Tune,
+                enabled = !isRunning && !isCaptureBusy,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
                 onClick = {
                     if (!readiness.hasMicPermission) {
                         onRequestRuntimePermissions()
-                        return@Button
+                        return@AimMatrixButton
                     }
                     isRunning = true
                     appliedBanner = false
@@ -167,27 +180,8 @@ fun CalibrationWizardScreen(
                         recommendation = rec
                         isRunning = false
                     }
-                },
-                enabled = !isRunning && !isCaptureBusy,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = tokens.accent,
-                    contentColor = tokens.accentFg
-                ),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = when {
-                        isRunning -> "Calibrating Handset..."
-                        isCaptureBusy -> "Stop Active Recording First"
-                        else -> "Run 10-Second Calibration Sweep"
-                    },
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+                }
+            )
 
             recommendation?.let { rec ->
                 Spacer(modifier = Modifier.height(14.dp))
@@ -251,7 +245,17 @@ fun CalibrationWizardScreen(
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
-                OutlinedButton(
+                AimMatrixOutlinedButton(
+                    text = if (appliedBanner) {
+                        "Applied ${rec.recommendedSource.displayName} (+${rec.recommendedAgcDb} dB)"
+                    } else {
+                        "Apply Recommended Profile (${rec.recommendedSource.displayName})"
+                    },
+                    icon = Icons.Outlined.CheckCircle,
+                    textColor = tokens.accent,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
                     onClick = {
                         onApplyProfile(
                             appConfig.copy(
@@ -260,22 +264,8 @@ fun CalibrationWizardScreen(
                             )
                         )
                         appliedBanner = true
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (appliedBanner) {
-                            "Applied ${rec.recommendedSource.displayName} (+${rec.recommendedAgcDb} dB)"
-                        } else {
-                            "Apply Recommended Profile (${rec.recommendedSource.displayName})"
-                        },
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                    }
+                )
             }
         }
 
@@ -288,66 +278,46 @@ fun CalibrationWizardScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(
-                    onClick = onRequestRuntimePermissions,
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    val granted = readiness.hasMicPermission && readiness.hasPhoneStatePermission && readiness.hasNotificationsPermission
-                    Text(
-                        text = if (granted) "Mic & Phone OK" else "Grant Mic & Phone",
-                        fontSize = 12.sp,
-                        color = if (granted) tokens.statusOnline else tokens.accent
-                    )
-                }
+                val granted = readiness.hasMicPermission && readiness.hasPhoneStatePermission && readiness.hasNotificationsPermission
+                AimMatrixOutlinedButton(
+                    text = if (granted) "Mic & Phone OK" else "Grant Mic & Phone",
+                    textColor = if (granted) tokens.statusOnline else tokens.accent,
+                    onClick = onRequestRuntimePermissions
+                )
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    OutlinedButton(
+                    AimMatrixOutlinedButton(
+                        text = if (readiness.hasAllFilesAccess) "All Files OK" else "Grant All Files",
+                        textColor = if (readiness.hasAllFilesAccess) tokens.statusOnline else tokens.statusWarning,
                         onClick = {
                             val intent = Intent(
                                 Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
                                 Uri.parse("package:${context.packageName}")
                             )
                             runCatching { context.startActivity(intent) }
-                        },
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(
-                            text = if (readiness.hasAllFilesAccess) "All Files OK" else "Grant All Files",
-                            fontSize = 12.sp,
-                            color = if (readiness.hasAllFilesAccess) tokens.statusOnline else tokens.statusWarning
-                        )
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                    },
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(
-                        text = if (readiness.isAccessibilityLive) "Accessibility OK" else "Enable Accessibility",
-                        fontSize = 12.sp,
-                        color = if (readiness.isAccessibilityLive) tokens.statusOnline else tokens.statusWarning
+                        }
                     )
                 }
 
-                OutlinedButton(
+                AimMatrixOutlinedButton(
+                    text = if (readiness.isAccessibilityLive) "Accessibility OK" else "Enable Accessibility",
+                    textColor = if (readiness.isAccessibilityLive) tokens.statusOnline else tokens.statusWarning,
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    }
+                )
+
+                AimMatrixOutlinedButton(
+                    text = if (readiness.isBatteryUnrestricted) "Battery Unrestricted" else "Exempt Battery",
+                    textColor = if (readiness.isBatteryUnrestricted) tokens.statusOnline else tokens.textSecondary,
                     onClick = {
                         val intent = Intent(
                             Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                             Uri.parse("package:${context.packageName}")
                         )
                         runCatching { context.startActivity(intent) }
-                    },
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(
-                        text = if (readiness.isBatteryUnrestricted) "Battery Unrestricted" else "Exempt Battery",
-                        fontSize = 12.sp,
-                        color = if (readiness.isBatteryUnrestricted) tokens.statusOnline else tokens.textSecondary
-                    )
-                }
+                    }
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -363,16 +333,22 @@ fun CalibrationWizardScreen(
                             ClipData.newPlainText("ADB Accessibility Command", AimCallListenerService.ADB_ENABLE_COMMAND)
                         )
                         adbCopied = true
+                        adbCopyNonce++
+                        pulseGlobal()
                     }
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    AimScrambleText(
                         text = if (adbCopied) "COPIED ADB 1-LINER" else "1-COMMAND ADB ACCESSIBILITY",
+                        triggerKey = adbCopyNonce,
+                        color = tokens.accent,
                         fontFamily = JetBrainsMonoFamily,
                         fontSize = 9.sp,
-                        color = tokens.accent
+                        scrambleOnTap = false,
+                        scrambleOnMount = false,
+                        stepIncrement = AimMatrixScramble.BUTTON_STEP
                     )
                     Text(
                         text = AimCallListenerService.ADB_ENABLE_COMMAND,

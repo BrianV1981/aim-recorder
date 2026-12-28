@@ -34,6 +34,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,12 +70,15 @@ import com.aim.recorder.ui.screens.RecordingsFeedScreen
 import com.aim.recorder.ui.screens.SettingsScreen
 import com.aim.recorder.ui.screens.VoiceMemoStudioScreen
 import com.aim.recorder.ui.theme.AimMatrixBackground
+import com.aim.recorder.ui.theme.AimMatrixScramble
 import com.aim.recorder.ui.theme.AimRecorderTheme
 import com.aim.recorder.ui.theme.AimScrambleText
 import com.aim.recorder.ui.theme.AimUiTheme
 import com.aim.recorder.ui.theme.InterFontFamily
 import com.aim.recorder.ui.theme.JetBrainsMonoFamily
 import com.aim.recorder.ui.theme.LocalAimTokens
+import com.aim.recorder.ui.theme.LocalMatrixScramblePulse
+import com.aim.recorder.ui.theme.LocalMatrixScrambleTick
 import java.io.File
 
 class MainActivity : FragmentActivity() {
@@ -161,6 +165,8 @@ private fun AimRecorderAppShell(
 
     var currentTab by remember { mutableStateOf(RecorderTab.FEED) }
     var refreshTick by remember { mutableIntStateOf(0) }
+    var globalScrambleTick by remember { mutableIntStateOf(0) }
+    var tabPressTick by remember { mutableIntStateOf(0) }
     var readiness by remember {
         mutableStateOf(inspectHandsetReadiness(context, telemetry.isAccessibilityServiceConnected))
     }
@@ -201,122 +207,138 @@ private fun AimRecorderAppShell(
 
     val isCaptureBusy = telemetry.status != CaptureStatus.IDLE
 
-    AimMatrixBackground {
-        Scaffold(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding(),
-            containerColor = Color.Transparent,
-            topBar = {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        AimScrambleText(
-                            text = "A.I.M. Recorder",
-                            triggerKey = appConfig.uiTheme,
-                            color = tokens.textPrimary,
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = if (readiness.isAccessibilityLive) {
-                                "Call Hook Armed · AAC-LC 48k"
-                            } else {
-                                "Enable Accessibility in Calibrate"
-                            },
-                            fontFamily = JetBrainsMonoFamily,
-                            fontSize = 10.sp,
-                            color = if (readiness.isAccessibilityLive) tokens.statusOnline else tokens.statusWarning
-                        )
-                    }
-                    AimMonospacePill(
-                        text = if (isCaptureBusy) telemetry.status.name else "v0.3.2",
-                        accentColor = if (isCaptureBusy) tokens.statusError else tokens.accent,
-                        leadingDot = true,
-                        pulsing = isCaptureBusy || readiness.isAccessibilityLive
-                    )
-                }
-            },
-            bottomBar = {
-                NavigationBar(
-                    containerColor = tokens.panel,
-                    modifier = Modifier
-                        .background(tokens.panel)
-                        .border(1.dp, tokens.borderHairline)
-                ) {
-                    RecorderTab.entries.forEach { tab ->
-                        val selected = currentTab == tab
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { currentTab = tab },
-                            icon = {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = tab.label,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = tab.label,
-                                    fontFamily = JetBrainsMonoFamily,
-                                    fontSize = 10.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = tokens.accentFg,
-                                selectedTextColor = tokens.accent,
-                                indicatorColor = tokens.accent,
-                                unselectedIconColor = tokens.textMuted,
-                                unselectedTextColor = tokens.textMuted
-                            )
-                        )
-                    }
-                }
-            }
-        ) { innerPadding ->
-            Box(
+    CompositionLocalProvider(
+        LocalMatrixScramblePulse provides { globalScrambleTick++ },
+        LocalMatrixScrambleTick provides globalScrambleTick
+    ) {
+        AimMatrixBackground {
+            Scaffold(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                when (currentTab) {
-                    RecorderTab.FEED -> RecordingsFeedScreen(
-                        storagePath = readiness.storagePathLabel,
-                        recordings = recordings,
-                        onRefresh = { refreshTick++ }
-                    )
-
-                    RecorderTab.STUDIO -> VoiceMemoStudioScreen(
-                        telemetry = telemetry,
-                        hasMicPermission = readiness.hasMicPermission,
-                        onRequestMicPermission = {
-                            runtimePermissionsLauncher.launch(requiredRuntimePermissions)
+                    .safeDrawingPadding(),
+                containerColor = Color.Transparent,
+                topBar = {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            AimScrambleText(
+                                text = "A.I.M. Recorder",
+                                triggerKey = "${appConfig.uiTheme}:$globalScrambleTick",
+                                color = tokens.textPrimary,
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp,
+                                maxLines = 1,
+                                stepIncrement = AimMatrixScramble.BUTTON_STEP
+                            )
+                            Text(
+                                text = if (readiness.isAccessibilityLive) {
+                                    "Call Hook Armed · AAC-LC 48k"
+                                } else {
+                                    "Enable Accessibility in Calibrate"
+                                },
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 10.sp,
+                                color = if (readiness.isAccessibilityLive) tokens.statusOnline else tokens.statusWarning
+                            )
                         }
-                    )
+                        AimMonospacePill(
+                            text = if (isCaptureBusy) telemetry.status.name else "v0.3.3",
+                            accentColor = if (isCaptureBusy) tokens.statusError else tokens.accent,
+                            leadingDot = true,
+                            pulsing = isCaptureBusy || readiness.isAccessibilityLive
+                        )
+                    }
+                },
+                bottomBar = {
+                    NavigationBar(
+                        containerColor = tokens.panel,
+                        modifier = Modifier
+                            .background(tokens.panel)
+                            .border(1.dp, tokens.borderHairline)
+                    ) {
+                        RecorderTab.entries.forEach { tab ->
+                            val selected = currentTab == tab
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    currentTab = tab
+                                    tabPressTick++
+                                    globalScrambleTick++
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = tab.label,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                },
+                                label = {
+                                    AimScrambleText(
+                                        text = tab.label,
+                                        triggerKey = if (selected) tabPressTick else 0,
+                                        color = if (selected) tokens.accent else tokens.textMuted,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        scrambleOnTap = false,
+                                        scrambleOnMount = false,
+                                        stepIncrement = AimMatrixScramble.BUTTON_STEP
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = tokens.accentFg,
+                                    selectedTextColor = tokens.accent,
+                                    indicatorColor = tokens.accent,
+                                    unselectedIconColor = tokens.textMuted,
+                                    unselectedTextColor = tokens.textMuted
+                                )
+                            )
+                        }
+                    }
+                }
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    when (currentTab) {
+                        RecorderTab.FEED -> RecordingsFeedScreen(
+                            storagePath = readiness.storagePathLabel,
+                            recordings = recordings,
+                            onRefresh = { refreshTick++ }
+                        )
 
-                    RecorderTab.CALIBRATE -> CalibrationWizardScreen(
-                        readiness = readiness,
-                        appConfig = appConfig,
-                        isCaptureBusy = isCaptureBusy,
-                        onRequestRuntimePermissions = {
-                            runtimePermissionsLauncher.launch(requiredRuntimePermissions)
-                        },
-                        onApplyProfile = onConfigChanged
-                    )
+                        RecorderTab.STUDIO -> VoiceMemoStudioScreen(
+                            telemetry = telemetry,
+                            hasMicPermission = readiness.hasMicPermission,
+                            onRequestMicPermission = {
+                                runtimePermissionsLauncher.launch(requiredRuntimePermissions)
+                            }
+                        )
 
-                    RecorderTab.SETTINGS -> SettingsScreen(
-                        appConfig = appConfig,
-                        onConfigChanged = onConfigChanged
-                    )
+                        RecorderTab.CALIBRATE -> CalibrationWizardScreen(
+                            readiness = readiness,
+                            appConfig = appConfig,
+                            isCaptureBusy = isCaptureBusy,
+                            onRequestRuntimePermissions = {
+                                runtimePermissionsLauncher.launch(requiredRuntimePermissions)
+                            },
+                            onApplyProfile = onConfigChanged
+                        )
+
+                        RecorderTab.SETTINGS -> SettingsScreen(
+                            appConfig = appConfig,
+                            onConfigChanged = onConfigChanged
+                        )
+                    }
                 }
             }
         }
