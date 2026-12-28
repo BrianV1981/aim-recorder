@@ -1,0 +1,105 @@
+package com.aim.recorder.storage
+
+import com.aim.recorder.calibration.AudioSourceCandidate
+import com.aim.recorder.capture.RecordingRulesConfig
+import com.aim.recorder.capture.RuleFilterMode
+import com.aim.recorder.dsp.DspConfig
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.nio.charset.StandardCharsets
+
+@Serializable
+data class RecorderAppConfig(
+    @SerialName("ui_theme") val uiTheme: String = "emerald",
+    @SerialName("auto_record_cellular") val autoRecordCellular: Boolean = true,
+    @SerialName("auto_record_voip") val autoRecordVoip: Boolean = true,
+    @SerialName("codec_id") val codecId: String = AudioCodecProfile.DEFAULT.id,
+    @SerialName("audio_source") val audioSource: String = AudioSourceCandidate.VOICE_RECOGNITION.wireName,
+    @SerialName("enable_high_pass") val enableHighPass: Boolean = true,
+    @SerialName("enable_agc") val enableAgc: Boolean = true,
+    @SerialName("agc_max_gain_db") val agcMaxGainDb: Int = 14,
+    @SerialName("enable_limiter") val enableLimiter: Boolean = true,
+    @SerialName("min_duration_ms") val minDurationMs: Long = 3_000L,
+    @SerialName("record_unknown_numbers") val recordUnknownNumbers: Boolean = true,
+    @SerialName("filter_mode") val filterMode: String = RuleFilterMode.RECORD_ALL.name,
+    @SerialName("allowlist_numbers") val allowlistNumbers: List<String> = emptyList(),
+    @SerialName("blocklist_numbers") val blocklistNumbers: List<String> = emptyList()
+) {
+    fun resolvedCodec(): AudioCodecProfile = AudioCodecProfile.fromId(codecId)
+
+    fun resolvedAudioSource(): AudioSourceCandidate =
+        AudioSourceCandidate.entries.firstOrNull {
+            it.wireName.equals(audioSource, ignoreCase = true)
+        } ?: AudioSourceCandidate.VOICE_RECOGNITION
+
+    fun toDspConfig(sampleRateHz: Int = resolvedCodec().defaultSampleRateHz): DspConfig {
+        return DspConfig(
+            sampleRateHz = sampleRateHz,
+            enableHighPass = enableHighPass,
+            highPassCutoffHz = 80.0,
+            enableAgc = enableAgc,
+            agcMaxGainDb = agcMaxGainDb.coerceIn(6, 20).toFloat(),
+            enableLimiter = enableLimiter
+        )
+    }
+
+    fun toRulesConfig(): RecordingRulesConfig {
+        val parsedMode = RuleFilterMode.entries.firstOrNull {
+            it.name.equals(filterMode, ignoreCase = true)
+        } ?: RuleFilterMode.RECORD_ALL
+
+        return RecordingRulesConfig(
+            recordCellular = autoRecordCellular,
+            recordVoip = autoRecordVoip,
+            filterMode = parsedMode,
+            allowlistNumbers = allowlistNumbers.toSet(),
+            blocklistNumbers = blocklistNumbers.toSet(),
+            recordUnknownNumbers = recordUnknownNumbers,
+            minDurationMs = minDurationMs.coerceAtLeast(0L)
+        )
+    }
+}
+
+/**
+ * Pure-JVM atomic JSON configuration store for A.I.M. Recorder preferences.
+ */
+class RecordingSettingsStore(private val configFile: File) {
+
+    fun load(): RecorderAppConfig {
+        if (!configFile.exists()) return RecorderAppConfig()
+        return runCatching {
+            json.decodeFromString(RecorderAppConfig.serializer(), configFile.readText(StandardCharsets.UTF_8))
+        }.getOrDefault(RecorderAppConfig())
+    }
+
+    fun save(config: RecorderAppConfig) {
+        val parent = configFile.parentFile
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs()
+        }
+        val tmp = File(parent ?: File("."), "${configFile.name}.tmp")
+        tmp.writeText(json.encodeToString(config), StandardCharsets.UTF_8)
+        if (configFile.exists() && !tmp.renameTo(configFile)) {
+            if (!configFile.delete() || !tmp.renameTo(configFile)) {
+                tmp.copyTo(configFile, overwrite = true)
+                tmp.delete()
+            }
+        } else if (!configFile.exists() && !tmp.renameTo(configFile)) {
+            tmp.copyTo(configFile, overwrite = true)
+            tmp.delete()
+        }
+    }
+
+    companion object {
+        const val CONFIG_FILE_NAME = "aim_recorder_config.json"
+
+        private val json = Json {
+            prettyPrint = true
+            encodeDefaults = true
+            ignoreUnknownKeys = true
+        }
+    }
+}

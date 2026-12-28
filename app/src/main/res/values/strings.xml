@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">A.I.M. Recorder</string>
+    <string name="accessibility_service_label">A.I.M. Call Audio Listener</string>
+    <string name="accessibility_service_description">Enables concurrent microphone audio capture during active phone and VoIP calls. Uses minimal window-state detection only and never reads screen text or passwords.</string>
 </resources>

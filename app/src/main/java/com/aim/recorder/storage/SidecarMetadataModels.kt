@@ -130,7 +130,7 @@ data class SidecarMetadataV2(
     companion object {
         const val SCHEMA_VERSION_V2 = "2.0"
         const val RECORDER_ID = "aim-recorder"
-        const val RECORDER_VERSION = "0.1.0"
+        const val RECORDER_VERSION = "0.2.0"
         private val SHA256_HEX_REGEX = Regex("^[0-9a-f]{64}$")
     }
 }
