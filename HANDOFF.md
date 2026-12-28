@@ -1,9 +1,9 @@
 # A.I.M. Recorder (`aim-recorder`) — Engineering Handoff
 
-> **Updated:** 2026-12-28T14:46:00-05:00
+> **Updated:** 2026-12-28T15:02:00-05:00
 > **Updated by:** Antigravity (`f1fc5baf-f0f2-4a4b-a286-69c4b2c3230d`)
-> **Current Baseline:** **`v0.5.0`** (`4ce5749` on `BrianV1981/aim-recorder` `main`, `58/58` pure-JVM unit tests green, `0` Kotlin warnings, GitHub Actions CI green on Run `52371267703`, installed & live-verified on Brian's Galaxy S23 `RFCW21FWELN`)
-> **Priority Mission:** Execute **Issue #3 (`v0.6.0`: Zero-Trust Privacy Vault & Cryptographic Provenance)** of the codified S-Class Sovereign Recorder Roadmap (**Issues #3 → #5**) — **and perform a mandatory `/aim-handoff` immediately after completing each phase/issue**
+> **Current Baseline:** **`v0.6.0`** (`ed5b223` on `BrianV1981/aim-recorder` `main`, `63/63` pure-JVM unit tests green, `0` Kotlin warnings, GitHub Actions CI green on Run `52373937644`, installed & live-verified on Brian's Galaxy S23 `RFCW21FWELN`)
+> **Priority Mission:** Execute **Issue #4 (`v0.7.0`: Wear OS Companion `com.aim.recorder.wear`)** of the codified S-Class Sovereign Recorder Roadmap (**Issues #4 → #5**) — **and perform a mandatory `/aim-handoff` immediately after completing each phase/issue**
 > **Operator:** Brian (`@BrianV1981`)
 
 ---
@@ -20,6 +20,7 @@
 | `3b2dd157` / S-Class Roadmap (`4e0071c`, `443c243`) | Published Competitive Paywall Audit & Sovereign Moat Blueprint (`memory-wiki/pages/competitive_moat_blueprint.md`) and opened codified GitHub Issues **#1 (`v0.4.0`) → #5 (`v1.0.0`)** on `BrianV1981/aim-recorder` | ✅ RESOLVED |
 | `f1fc5baf` / `v0.4.0` (`8f51bcd`, `35c1f5a`) | Closed **Issue #1** — shipped pure-JVM `PreRollRingBuffer` (`30s/60s/180s` circular PCM-16 RAM buffer + live flush & call preemption), `ShakeToMarkDetector` (`Sensitive/Balanced/Firm` + `1.8s` debounce + `45 ms` haptic pulse), `1×1` & `4×1` 6-theme Home Screen Widgets (`AimRecorderWidgetProvider`), Public Automation Intent API (`AutomationIntentContract` / `AutomationIntentReceiver` + Tasker/MacroDroid/Android Auto recipes in `docs/USER_GUIDE.md`); `53/53` tests, `0` warnings, CI green (`52368641053`), live E2E verified on S23 (`RFCW21FWELN`) | ✅ RESOLVED |
 | `f1fc5baf` / `v0.5.0` (`4ce5749`) | Closed **Issue #2** — shipped Schema `v2.1` opt-in one-shot GPS geotagging (`OneShotLocationResolver`, zero Play Services), timestamped bookmark photo evidence attachments (`.props/media/*.jpg`, `BookmarkPhotoHelper` + scoped `FileProvider` in Studio & Feed with thumbnails/preview), pure-JVM `SilenceSkipVadProcessor` (`100 ms` lead-in + `600 ms` hangover), `AudioInputRouter` (`USB-C / BT / Built-in` Field Memo routing), and Multi-Codec (`OpusOggEncoder` + pure-JVM RFC 9639 lossless `FlacEncoder`); `58/58` tests, `0` warnings, CI green (`52371267703`), A-Mail synced to `aim-mobile-backup` & `aim-calendar`, live on S23 (`RFCW21FWELN`) | ✅ RESOLVED |
+| `f1fc5baf` / `v0.6.0` (`ed5b223`) | Closed **Issue #3** — shipped local `BiometricPrompt` App & Private Vault lock (`androidx.biometric:1.1.0` + pinned `fragment-ktx:1.8.6`, zero Play Services), pure-JVM `VaultFilterPolicy` (Feed hiding + external sync suppression), pure-JVM `ProvenanceChainLedger` (`prev_sha256` hash chain + in-app verifier), and pure-JVM `AesGcmEnvelope` (`AIMV1` PBKDF2 120k + AES-256-GCM) + standalone `SyncDestination` (`WebDavSyncDestination` + AWS SigV4 `S3CompatibleSyncDestination`); `63/63` tests, `0` warnings, CI green (`52373937644`), live genesis provenance seal `#1` verified on S23 (`RFCW21FWELN`) | ✅ RESOLVED |
 
 ---
 
@@ -48,37 +49,36 @@
 
 ### Execution Queue (in order — 1 phase per session → `/aim-handoff`)
 
-#### 1️⃣ Issue #3 (`v0.6.0`) — Zero-Trust Privacy Vault & Cryptographic Provenance (NEXT UP)
-- **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/3
-- **Problem:** Cube ACR and Talker ACR Plus lock app/PIN protection behind paid subscriptions, and no mainstream Android recorder offers verifiable cryptographic provenance hash-chaining or zero-trust encrypted standalone cloud export without Google Play Services.
-- **Fix:** Inside `.\aim.ps1 fix 3`:
-  1. **Biometric / Device-Credential App & Private Vault Lock:** Add `androidx.biometric:biometric:1.1.0` (keep `androidx.fragment:fragment-ktx:1.8.6` pinned!), gate app unlock when enabled, and add per-recording **Private Vault** flag (`vault_locked: Boolean`) in sidecar + `VaultFilterPolicy` hiding vault entries behind biometric auth and excluding them from automatic external sync broadcasts unless explicitly opted in.
-  2. **Pure-JVM Cryptographic Provenance Hash Chain (`ProvenanceChainLedger.kt`):** Chain each recording's `sha256` with `prev_sha256`, UTC ISO timestamp, and monotonic sequence index (`chain_seq`, `prev_sha256`, `chain_hash`) inside `.props/*.json` + an in-app chain integrity verifier (`Verify Provenance Chain` in Settings/Feed) that flags any tampered audio or metadata!
-  3. **Optional Standalone `SyncDestination` Export (`AesGcmEnvelope.kt` + WebDAV / S3-Compatible):** Pure-JVM `AesGcmEnvelope` (`AES-256-GCM` with PBKDF2-HMAC-SHA256 passphrase key derivation + random 12-byte IV & 16-byte salt) + pluggable `SyncDestination` interface (`WebDavSyncDestination`, `S3CompatibleSyncDestination` via `HttpURLConnection` — zero bloated AWS SDK or Play Services!) for standalone open-source users who run `aim-recorder` without `aim-mobile-backup`.
-  4. Bump all 4 version strings (`app/build.gradle.kts` `versionCode=10` / `versionName="0.6.0"`, `MainActivity.kt`, `SettingsScreen.kt`, `SidecarMetadataV2.RECORDER_VERSION`), verify 0 warnings & CI green, promote, close Issue #3, install & verify on S23 (`RFCW21FWELN`), and **execute `/aim-handoff`**.
-- **Key files:** `C:\Users\kingb\aim-recorder\gradle\libs.versions.toml`, `C:\Users\kingb\aim-recorder\app\build.gradle.kts`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\security\`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\storage\`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\ui\screens\`
-
-#### 2️⃣ Issue #4 (`v0.7.0`) — Wear OS Companion (`com.aim.recorder.wear`)
+#### 1️⃣ Issue #4 (`v0.7.0`) — Wear OS Companion (`com.aim.recorder.wear`) (NEXT UP)
 - **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/4
-- Multi-module `:wear` companion for Galaxy Watch & Pixel Watch: offline wrist memo recorder + Wear Tile + live phone-call Pause/+Mark/Stop wrist remote synced via Wear DataLayer. Finish → **execute `/aim-handoff`**.
+- **Problem:** Wave AI and Wear Audio Recorder lock wrist voice recording and phone sync behind paid subscriptions (`$5–$100/yr`), and users currently cannot record offline wrist memos or control active phone calls (Pause / +Mark / Stop) from a Galaxy Watch or Pixel Watch.
+- **Fix:** Inside `.\aim.ps1 fix 4`:
+  1. **Multi-Module Gradle Architecture (`:wear` + optional `:shared-protocol` or pure-JVM contract):** Add `:wear` module (`applicationId = "com.aim.recorder.wear"` or matching Wear OS companion manifest, `minSdk = 30`, `compileSdk = 36`, Compose for Wear OS styled in Pure OLED Black & Emerald Matrix).
+  2. **Pure-JVM Watch-to-Phone Payload Framing & Sidecar Merge Protocol (`WearTransferProtocol.kt`):** Deterministic envelope framing (`.m4a` audio + wrist bookmarks + UTC timestamp + SHA-256 deduplication key), phone-side ingest/merge into `/storage/emulated/0/Documents/AIMRecorder/All/` + `.props/<stem>.json` (preserving wrist bookmarks, sealing into `ProvenanceChainLedger`, and triggering `AimBackupHandshake`), and remote control command messages (`REMOTE_PAUSE`, `REMOTE_ADD_BOOKMARK`, `REMOTE_STOP`, `TELEMETRY_SNAPSHOT`).
+  3. **Standalone Offline Wrist Voice Memo Recorder + Wear Tile (`:wear`):** 1-tap wrist recording (`AAC-LC .m4a @ 48 kbps`), haptic start/stop/bookmark confirmation, Wear OS Quick Tile (`AimWearMemoTileService`), and phone sync transport (note: keep `:app` strictly zero Google Play Services! Evaluate pure Bluetooth RFCOMM / local HTTP / Wear DataLayer boundary carefully and keep `:app` clean of Play Services bloat per project invariants!).
+  4. **Live Phone-Call Wrist Remote:** Mirrors active phone recording state (`elapsedMs`, status, bookmark count) to the watch with 1-tap **Pause / +Mark / Stop** controls straight from the wrist.
+  5. Update `.github/workflows/ci.yml` so CI compiles and unit-tests BOTH `:app` and `:wear` with `0` warnings, bump to `v0.7.0` (all 4 version strings), promote, close Issue #4, verify on S23 (`RFCW21FWELN`), and **execute `/aim-handoff`**.
+- **Key files:** `C:\Users\kingb\aim-recorder\settings.gradle.kts`, `C:\Users\kingb\aim-recorder\gradle\libs.versions.toml`, `C:\Users\kingb\aim-recorder\wear\`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\capture\`, `C:\Users\kingb\aim-recorder\.github\workflows\ci.yml`
 
-#### 3️⃣ Issue #5 (`v1.0.0`) — Sovereign Public Launch
+#### 2️⃣ Issue #5 (`v1.0.0`) — Sovereign Public Launch
 - **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/5
 - Reproducible signed Release APK workflow + `SHA256SUMS`, Obtainium & F-Droid `fastlane` metadata, and published Whisper/Pyannote benchmark suite (`docs/BENCHMARKS.md`). Finish → **execute `/aim-handoff`**.
 
 ---
 
-## 3. DETAILED ANALYSIS / BREAKDOWN (FOR NEXT PHASE: ISSUE #3 `v0.6.0`)
-1. **Biometric / Device-Credential Lock (`BiometricVaultController.kt` + `VaultFilterPolicy.kt`):**
-   - `MainActivity` already extends `FragmentActivity` with `androidx.fragment:fragment-ktx:1.8.6` pinned! Adding `androidx.biometric:biometric:1.1.0` works out of the box with `Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL`.
-   - Pure-JVM `VaultFilterPolicy` controls: (a) Feed visibility when vault is locked vs unlocked, (b) `AimBackupHandshake` suppression when `metadata.vaultLocked && !appConfig.syncVaultRecordings`, and (c) toggling a recording's `vaultLocked` bit atomically in `.props/*.json`.
-2. **Cryptographic Provenance Chain (`ProvenanceChainLedger.kt`):**
-   - Pure-JVM deterministic ledger computing `chainHash = SHA-256("${chainSeq}|${prevSha256}|${audioSha256}|${startedAtIso}|${durationMs}")` (genesis `prevSha256 = "0".repeat(64)`).
-   - Stores nullable `provenance: ProvenanceSeal?` (`chain_seq`, `prev_sha256`, `chain_hash`) in `SidecarMetadataV2` (backwards-compatible with `v2.0` / `v2.1`).
-   - `verifyChain(entries: List<RecordedEntry>)` recomputes every recording's file SHA-256 + `chainHash` + predecessor link and returns a structured `ChainVerificationReport` (`validCount`, `brokenLinks`, `tamperedFiles`, `unsealedCount`).
-3. **Zero-Trust Client-Side Encryption (`AesGcmEnvelope.kt`) & Standalone `SyncDestination`:**
-   - Pure-JVM `AesGcmEnvelope`: `MAGIC("AIMV1")` + 1-byte version + 16-byte salt + 12-byte IV + `AES/GCM/NoPadding` ciphertext (128-bit auth tag), key derived via `PBKDF2WithHmacSHA256` (`120_000` iterations, 256-bit key).
-   - `SyncDestination` interface with `WebDavSyncDestination` (HTTP `PUT` + Basic Auth) and `S3CompatibleSyncDestination` (AWS Signature V4 `PUT` over pure `HttpURLConnection`, zero SDK bloat!), optional `encryptBeforeUpload` flag using `AesGcmEnvelope`.
+## 3. DETAILED ANALYSIS / BREAKDOWN (FOR NEXT PHASE: ISSUE #4 `v0.7.0`)
+1. **Zero-Play-Services Invariant vs Wear OS Transport Decision:**
+   - Remember `AGENTS.md` §1b: `:app` has **zero Google Play Services dependencies** (so F-Droid reproducible builds in Issue #5 stay 100% FOSS!).
+   - Standard `com.google.android.gms:play-services-wearable` pulls proprietary Play Services into `:app` (which breaks F-Droid!).
+   - **Sovereign Architecture Option (Confirm with Brian before coding if desired, or implement pure FOSS transport):**
+     - Use a pure-Kotlin FOSS **Bluetooth RFCOMM / LAN Companion Socket** transport (`WearCompanionBridge` — zero proprietary `play-services-wearable`!) OR isolate any optional Play-Services DataLayer strictly behind a separate flavor/module while keeping F-Droid FOSS `:app` 100% pure! Even better: pure Android `BluetoothAdapter` RFCOMM SPP UUID (`a1a2...`) works natively between Galaxy Watch (Wear OS) and Galaxy S23 over their existing Bluetooth pairing with **ZERO** Google Play Services dependency in EITHER `:app` or `:wear` — making BOTH APKs 100% MIT / F-Droid compliant!
+2. **Pure-JVM `WearTransferProtocol.kt` & `WearSidecarMerger.kt`:**
+   - Binary/JSON chunked frame protocol (`WearFrame`: `HEARTBEAT`, `TELEMETRY_STATE`, `REMOTE_CMD`, `MEMO_HEADER`, `MEMO_CHUNK`, `MEMO_COMMIT`, `MEMO_ACK`).
+   - Deterministic SHA-256 deduplication so re-transmitted wrist memos never duplicate files in `/storage/emulated/0/Documents/AIMRecorder/All/`.
+   - Merges wrist `bookmarks[]` + `wear_device_name` into Schema `v2.1` `.props/<stem>.json`, seals into `ProvenanceChainLedger`, and fires `AimBackupHandshake`.
+3. **`:wear` Compose UI & Wear Tile:**
+   - Pure OLED Black (`#000000`) canvas + Emerald Matrix (`#00FFA3`) circular record ring + crisp monospace timer (`00:00`) + 1-tap `+Mark` + `Stop` + Live Phone Remote card when phone recording is active!
+   - Wear Tile (`androidx.wear.tiles:tiles` + `androidx.wear.protolayout`) for 1-swipe wrist launch.
 
 ---
 
@@ -107,7 +107,7 @@
 - **Constitution & Launcher:** `C:\Users\kingb\aim-recorder\AGENTS.md`, `C:\Users\kingb\aim-recorder\aim.ps1`
 - **Memory Wiki:** `C:\Users\kingb\aim-recorder\memory-wiki\index.md`, `C:\Users\kingb\aim-recorder\memory-wiki\log.md`, `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md`
 - **User Guide & CI:** `C:\Users\kingb\aim-recorder\docs\USER_GUIDE.md`, `C:\Users\kingb\aim-recorder\.github\workflows\ci.yml`
-- **Latest Staged APK:** `C:\Users\kingb\aim-recorder\app\build\outputs\apk\debug\aim-recorder-v0.5.0-debug.apk`
+- **Latest Staged APK:** `C:\Users\kingb\aim-recorder\app\build\outputs\apk\debug\aim-recorder-v0.6.0-debug.apk`
 - **Core Sources:** `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\` (`dsp/`, `capture/`, `codec/`, `storage/`, `calibration/`, `ui/`)
 - **Sibling Repos:** `C:\Users\kingb\aim-mobile-backup` (`v0.5.8` @ `6632236`), `aim-calendar` (WSL2 `~/aim-calendar`, `ecc019d`, `:8765/:8766`)
 
@@ -129,5 +129,5 @@
 
 ## 9. IMMEDIATE NEXT STEPS
 1. Run `.\aim.ps1 doctor`, `git status -sb`, `gh issue list --repo BrianV1981/aim-recorder --state open`, and `aim-mail check aim-recorder --json`.
-2. Read `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md` and `gh issue view 3 --repo BrianV1981/aim-recorder`.
-3. Confirm with Operator Brian whether to immediately spawn `.\aim.ps1 fix 3` to build **Issue #3 (`v0.6.0` — Biometric/Device-Credential App & Private Vault Lock, Pure-JVM Cryptographic Provenance Hash Chain `ProvenanceChainLedger`, and Optional Standalone `SyncDestination` WebDAV/S3 + `AES-256-GCM` Export)**, and remember to run **`/aim-handoff`** immediately after completing and promoting `v0.6.0`!
+2. Read `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md` and `gh issue view 4 --repo BrianV1981/aim-recorder`.
+3. Confirm with Operator Brian whether to immediately spawn `.\aim.ps1 fix 4` to build **Issue #4 (`v0.7.0` — Wear OS Companion `:wear` `com.aim.recorder.wear`, offline wrist memo recorder + Wear Tile + live phone-call wrist remote over 100% FOSS Bluetooth RFCOMM with zero Play Services)**, and remember to run **`/aim-handoff`** immediately after completing and promoting `v0.7.0`!
