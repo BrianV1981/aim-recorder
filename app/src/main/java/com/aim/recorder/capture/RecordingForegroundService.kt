@@ -11,6 +11,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -19,6 +23,9 @@ import android.os.Build
 import android.os.Environment
 import android.os.IBinder
 import android.os.Process
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.util.Log
@@ -29,29 +36,65 @@ import com.aim.recorder.R
 import com.aim.recorder.calibration.AudioSourceCandidate
 import com.aim.recorder.codec.AacM4aEncoder
 import com.aim.recorder.dsp.AudioDspPipeline
+import com.aim.recorder.dsp.PreRollRingBuffer
 import com.aim.recorder.storage.AimBackupHandshake
 import com.aim.recorder.storage.AudioCodecProfile
+import com.aim.recorder.storage.RecorderAppConfig
+import com.aim.recorder.storage.RecordingBookmark
 import com.aim.recorder.storage.RecordingFinalizationRequest
 import com.aim.recorder.storage.RecordingSettingsStore
 import com.aim.recorder.storage.RecordingStorageManager
+import com.aim.recorder.storage.SidecarStorageContract
+import com.aim.recorder.ui.widget.AimRecorderWidgetProvider
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.log10
+import kotlin.math.sqrt
 
 /**
- * Foreground microphone service executing real-time AudioRecord capture ->
- * pure-Kotlin DSP (80 Hz HPF + Adaptive AGC + Soft Limiter) ->
- * hardware AAC-LC (.m4a @ 48 kbps) encoding -> atomic open storage + .props sidecar.
+ * Foreground microphone service executing:
+ * 1) Real-time AudioRecord capture -> pure-Kotlin DSP -> hardware AAC-LC (.m4a @ 48 kbps) -> atomic .props sidecar.
+ * 2) Pre-Roll "Audio Dashcam" circular PCM-16 RAM buffer (zero disk wear until Save Pre-Roll flushes & continues live).
+ * 3) Shake-to-Mark 3-axis accelerometer bookmarking with crisp haptic pulse confirmation.
+ * 4) Real-time Home Screen Widget synchronization.
  */
 class RecordingForegroundService : Service() {
 
-    private val isRecording = AtomicBoolean(false)
+    private val isSessionRunning = AtomicBoolean(false)
+    private val isPreRollArmed = AtomicBoolean(false)
+    private val isActivelyRecording = AtomicBoolean(false)
     private val isPaused = AtomicBoolean(false)
+
+    private val preRollSaveRequest = AtomicReference<PreRollSaveRequest?>(null)
+    private val preemptedStartParams = AtomicReference<ActiveSessionParams?>(null)
 
     @Volatile
     private var captureThread: Thread? = null
 
-    private var activeSessionParams: ActiveSessionParams? = null
+    private var sensorManager: SensorManager? = null
+    private var shakeDetector: ShakeToMarkDetector? = null
+    private var shakeSensorRegistered: Boolean = false
+
+    private val shakeListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent?) {
+            if (event == null || !isActivelyRecording.get() || isPaused.get()) return
+            val detector = shakeDetector ?: return
+            val timestampMs = event.timestamp / 1_000_000L
+            if (detector.onAccelerometerSample(event.values[0], event.values[1], event.values[2], timestampMs)) {
+                val mark = RecordingStateBus.addLiveBookmark("Shake Mark")
+                if (mark != null) {
+                    Log.i(TAG, "Shake-to-Mark stamped '${mark.label}' at ${mark.offsetMs} ms")
+                    triggerBookmarkHapticPulse()
+                    updateNotification()
+                    AimRecorderWidgetProvider.requestRefreshAll(applicationContext)
+                }
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
 
     private data class ActiveSessionParams(
         val sourceType: RecordingSourceType,
@@ -61,6 +104,11 @@ class RecordingForegroundService : Service() {
         val voipApp: String?,
         val memoSlug: String?,
         val startedAtEpochMs: Long
+    )
+
+    private data class PreRollSaveRequest(
+        val memoSlug: String?,
+        val triggerLabel: String?
     )
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -88,25 +136,70 @@ class RecordingForegroundService : Service() {
                     memoSlug = intent.getStringExtra(EXTRA_MEMO_SLUG),
                     startedAtEpochMs = System.currentTimeMillis()
                 )
-                beginCapture(params)
+
+                if (isPreRollArmed.get()) {
+                    // Seamlessly preempt armed dashcam mode when a call or direct memo starts.
+                    Log.i(TAG, "Preempting Pre-Roll Dashcam for ${params.sourceType}")
+                    preemptedStartParams.set(params)
+                    isPreRollArmed.set(false)
+                } else {
+                    beginSession(directParams = params, preRollDurationSec = null)
+                }
+            }
+
+            ACTION_ARM_PREROLL -> {
+                val requestedSec = intent.getIntExtra(EXTRA_PREROLL_DURATION_SEC, -1)
+                val resolvedSec = if (requestedSec > 0) {
+                    PreRollRingBuffer.sanitizeDurationSeconds(requestedSec)
+                } else {
+                    loadAppConfig().resolvedPreRollDurationSec()
+                }
+                beginSession(directParams = null, preRollDurationSec = resolvedSec)
+            }
+
+            ACTION_SAVE_PREROLL -> {
+                val slug = intent.getStringExtra(EXTRA_MEMO_SLUG)
+                val triggerLabel = intent.getStringExtra(EXTRA_BOOKMARK_LABEL)
+                if (isPreRollArmed.get()) {
+                    Log.i(TAG, "Save Pre-Roll requested -> promoting RAM buffer to live .m4a")
+                    preRollSaveRequest.set(PreRollSaveRequest(slug, triggerLabel))
+                    isPreRollArmed.set(false)
+                } else if (!isSessionRunning.get()) {
+                    // Graceful fallback if Save Pre-Roll is triggered while idle: start a live memo immediately.
+                    val fallbackParams = ActiveSessionParams(
+                        sourceType = RecordingSourceType.VOICE_MEMO,
+                        direction = CallDirection.UNKNOWN,
+                        phoneNumber = null,
+                        contactName = null,
+                        voipApp = null,
+                        memoSlug = slug ?: "preroll_memo",
+                        startedAtEpochMs = System.currentTimeMillis()
+                    )
+                    beginSession(directParams = fallbackParams, preRollDurationSec = null)
+                }
             }
 
             ACTION_TOGGLE_PAUSE -> {
-                if (isRecording.get()) {
+                if (isActivelyRecording.get()) {
                     val nextPaused = !isPaused.get()
                     isPaused.set(nextPaused)
                     RecordingStateBus.onPausedChanged(nextPaused)
                     updateNotification()
+                    AimRecorderWidgetProvider.requestRefreshAll(applicationContext)
                 }
             }
 
             ACTION_ADD_BOOKMARK -> {
-                if (isRecording.get()) {
+                if (isActivelyRecording.get()) {
                     val customLabel = intent.getStringExtra(EXTRA_BOOKMARK_LABEL)
                     val bookmark = RecordingStateBus.addLiveBookmark(customLabel)
                     if (bookmark != null) {
                         Log.i(TAG, "Added live bookmark '${bookmark.label}' at ${bookmark.offsetMs} ms")
+                        if (intent.getBooleanExtra(EXTRA_TRIGGER_HAPTIC, false)) {
+                            triggerBookmarkHapticPulse()
+                        }
                         updateNotification()
+                        AimRecorderWidgetProvider.requestRefreshAll(applicationContext)
                     }
                 }
             }
@@ -119,13 +212,16 @@ class RecordingForegroundService : Service() {
     }
 
     override fun onDestroy() {
-        isRecording.set(false)
+        unregisterShakeSensor()
+        isPreRollArmed.set(false)
+        isActivelyRecording.set(false)
+        isSessionRunning.set(false)
         captureThread?.interrupt()
         captureThread = null
         super.onDestroy()
     }
 
-    private fun beginCapture(params: ActiveSessionParams) {
+    private fun beginSession(directParams: ActiveSessionParams?, preRollDurationSec: Int?) {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
@@ -133,70 +229,79 @@ class RecordingForegroundService : Service() {
                 summary = null,
                 error = "Microphone permission (RECORD_AUDIO) is required."
             )
+            AimRecorderWidgetProvider.requestRefreshAll(applicationContext)
             stopSelf()
             return
         }
 
-        if (!isRecording.compareAndSet(false, true)) {
-            Log.w(TAG, "Recording already active; ignoring duplicate start request")
+        if (!isSessionRunning.compareAndSet(false, true)) {
+            Log.w(TAG, "Capture session already running; ignoring duplicate start request")
             return
         }
 
         isPaused.set(false)
-        activeSessionParams = params
+        preRollSaveRequest.set(null)
+        preemptedStartParams.set(null)
 
-        val peerLabel = params.contactName?.takeIf { it.isNotBlank() }
-            ?: params.phoneNumber?.takeIf { it.isNotBlank() }
-            ?: if (params.sourceType == RecordingSourceType.VOICE_MEMO) "Field Voice Memo" else "Active Call"
-
-        val notification = buildNotification(
-            title = "Recording: $peerLabel",
-            subtitle = "AAC-LC 48 kbps · Initializing DSP...",
-            paused = false,
-            bookmarkCount = 0
-        )
+        val initialNotification = if (preRollDurationSec != null) {
+            buildPreRollNotification(
+                durationSec = preRollDurationSec,
+                bufferedSec = 0L
+            )
+        } else {
+            val peerLabel = resolvePeerLabel(requireNotNull(directParams))
+            buildRecordingNotification(
+                title = "Recording: $peerLabel",
+                subtitle = "AAC-LC 48 kbps · Initializing DSP...",
+                paused = false,
+                bookmarkCount = 0
+            )
+        }
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
                     NOTIFICATION_ID,
-                    notification,
+                    initialNotification,
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
                 )
             } else {
-                startForeground(NOTIFICATION_ID, notification)
+                startForeground(NOTIFICATION_ID, initialNotification)
             }
         } catch (t: Throwable) {
             Log.e(TAG, "startForeground failed", t)
-            isRecording.set(false)
+            isSessionRunning.set(false)
             RecordingStateBus.onRecordingStopped(null, "Foreground microphone start failed: ${t.message}")
+            AimRecorderWidgetProvider.requestRefreshAll(applicationContext)
             stopSelf()
             return
         }
 
         val worker = Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
-            runCaptureLoop(params, peerLabel)
+            runUnifiedCaptureLoop(directParams, preRollDurationSec)
         }, "aim-audio-capture")
         captureThread = worker
         worker.start()
     }
 
     private fun stopCaptureAndShutdown() {
-        if (!isRecording.get()) {
+        preemptedStartParams.set(null)
+        preRollSaveRequest.set(null)
+        isPreRollArmed.set(false)
+        isActivelyRecording.set(false)
+        if (!isSessionRunning.get()) {
             stopForegroundCompat()
+            AimRecorderWidgetProvider.requestRefreshAll(applicationContext)
             stopSelf()
-            return
         }
-        isRecording.set(false)
-        // Worker thread observes isRecording == false, finalizes encoder/sidecar, then stops service.
     }
 
-    private fun runCaptureLoop(params: ActiveSessionParams, peerLabel: String) {
-        val settingsStore = RecordingSettingsStore(
-            File(filesDir, RecordingSettingsStore.CONFIG_FILE_NAME)
-        )
-        val appConfig = settingsStore.load()
+    private fun runUnifiedCaptureLoop(
+        directParams: ActiveSessionParams?,
+        preRollDurationSec: Int?
+    ) {
+        val appConfig = loadAppConfig()
         val hasAllFiles = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Environment.isExternalStorageManager()
         } else {
@@ -218,159 +323,377 @@ class RecordingForegroundService : Service() {
             preferredSampleRateHz = AudioCodecProfile.AAC_M4A.defaultSampleRateHz
         )
         if (opened == null) {
-            isRecording.set(false)
+            isSessionRunning.set(false)
             RecordingStateBus.onRecordingStopped(
                 summary = null,
                 error = "Could not initialize AudioRecord on any audio source."
             )
+            AimRecorderWidgetProvider.requestRefreshAll(applicationContext)
             stopForegroundCompat()
             stopSelf()
             return
         }
 
         val (audioRecord, activeSource, sampleRateHz, minBufBytes) = opened
-        val dspConfig = appConfig.toDspConfig(
-            sourceType = params.sourceType,
-            sampleRateHz = sampleRateHz
-        )
-        val effectiveAgcDb = appConfig.effectiveAgcMaxGainDb(params.sourceType)
-        val dspPipeline = AudioDspPipeline(dspConfig)
-        val codecProfile = AudioCodecProfile.AAC_M4A
-        val encoder = AacM4aEncoder(
-            sampleRateHz = sampleRateHz,
-            bitrateBps = codecProfile.defaultBitrateBps
-        )
+        val frameSamples = (sampleRateHz / 50).coerceAtLeast(320) // 20 ms DSP frames
+        val pcmBuffer = ShortArray(maxOf(frameSamples, minBufBytes / 2))
 
-        val targetFile = storageManager.prepareAudioTarget(
-            startedAtEpochMs = params.startedAtEpochMs,
-            sourceType = params.sourceType,
-            phoneNumber = params.phoneNumber,
-            voipApp = params.voipApp,
-            contactName = params.contactName,
-            memoSlug = params.memoSlug ?: "field_memo",
-            codec = codecProfile
-        )
-
-        var encoderStarted = false
+        var audioRecordStarted = false
         var finalSummary: String? = null
         var finalError: String? = null
 
-        try {
-            encoder.start(targetFile)
-            encoderStarted = true
-            audioRecord.startRecording()
+        var activeParams: ActiveSessionParams? = directParams
+        var preRollSamplesToFlush: ShortArray? = null
+        var preRollTriggerLabel: String? = null
 
-            RecordingStateBus.onRecordingStarted(
+        try {
+            // PHASE 1: Optional Pre-Roll "Audio Dashcam" RAM Ring Buffer (zero disk I/O)
+            if (preRollDurationSec != null) {
+                val ringBuffer = PreRollRingBuffer(
+                    sampleRateHz = sampleRateHz,
+                    maxDurationSeconds = preRollDurationSec
+                )
+                isPreRollArmed.set(true)
+                audioRecord.startRecording()
+                audioRecordStarted = true
+
+                RecordingStateBus.onPreRollArmed(
+                    capacityMs = ringBuffer.maxDurationMs,
+                    audioSourceActive = activeSource.wireName
+                )
+                updateNotification()
+                AimRecorderWidgetProvider.requestRefreshAll(applicationContext)
+
+                var lastUiPublishMs = 0L
+                var lastWidgetTickMs = 0L
+
+                while (isPreRollArmed.get()) {
+                    val read = audioRecord.read(pcmBuffer, 0, frameSamples)
+                    if (read <= 0) {
+                        if (read == AudioRecord.ERROR_INVALID_OPERATION || read == AudioRecord.ERROR_BAD_VALUE) {
+                            finalError = "AudioRecord pre-roll read error ($read)"
+                            break
+                        }
+                        continue
+                    }
+
+                    ringBuffer.write(pcmBuffer, read)
+
+                    val nowMs = System.currentTimeMillis()
+                    if (nowMs - lastUiPublishMs >= 120L) {
+                        lastUiPublishMs = nowMs
+                        val (rmsDb, level) = computeRawFrameMeter(pcmBuffer, read)
+                        RecordingStateBus.onPreRollTelemetry(
+                            bufferedMs = ringBuffer.bufferedDurationMs,
+                            capacityMs = ringBuffer.maxDurationMs,
+                            inputRmsDb = rmsDb,
+                            normalizedLevel = level
+                        )
+                    }
+                    if (nowMs - lastWidgetTickMs >= 1_500L) {
+                        lastWidgetTickMs = nowMs
+                        updateNotification()
+                        AimRecorderWidgetProvider.requestRefreshAll(applicationContext)
+                    }
+                }
+
+                val saveReq = preRollSaveRequest.getAndSet(null)
+                val preemptReq = preemptedStartParams.getAndSet(null)
+
+                when {
+                    saveReq != null -> {
+                        val drained = ringBuffer.drainInOrder()
+                        val bufferedMs = (drained.size.toLong() * 1_000L) / sampleRateHz.toLong()
+                        val nowMs = System.currentTimeMillis()
+                        preRollSamplesToFlush = drained
+                        preRollTriggerLabel = saveReq.triggerLabel ?: "Pre-Roll Trigger"
+                        activeParams = ActiveSessionParams(
+                            sourceType = RecordingSourceType.VOICE_MEMO,
+                            direction = CallDirection.UNKNOWN,
+                            phoneNumber = null,
+                            contactName = null,
+                            voipApp = null,
+                            memoSlug = saveReq.memoSlug ?: "preroll_memo",
+                            startedAtEpochMs = (nowMs - bufferedMs).coerceAtLeast(0L)
+                        )
+                        triggerBookmarkHapticPulse()
+                    }
+
+                    preemptReq != null -> {
+                        ringBuffer.clear()
+                        activeParams = preemptReq
+                    }
+
+                    else -> {
+                        ringBuffer.clear()
+                        if (finalError == null) {
+                            finalSummary = "Audio Dashcam disarmed (0 bytes written to disk)"
+                        }
+                        return
+                    }
+                }
+            }
+
+            // PHASE 2: Active Live Recording (direct start, preempted call, or promoted Pre-Roll)
+            val params = activeParams ?: return
+            val peerLabel = resolvePeerLabel(params)
+            val latestConfig = loadAppConfig()
+            val dspConfig = latestConfig.toDspConfig(
                 sourceType = params.sourceType,
-                direction = params.direction,
-                peerLabel = peerLabel,
-                audioSourceActive = activeSource.wireName,
+                sampleRateHz = sampleRateHz
+            )
+            val effectiveAgcDb = latestConfig.effectiveAgcMaxGainDb(params.sourceType)
+            val dspPipeline = AudioDspPipeline(dspConfig)
+            val codecProfile = AudioCodecProfile.AAC_M4A
+            val encoder = AacM4aEncoder(
+                sampleRateHz = sampleRateHz,
+                bitrateBps = codecProfile.defaultBitrateBps
+            )
+
+            val targetFile = storageManager.prepareAudioTarget(
+                startedAtEpochMs = params.startedAtEpochMs,
+                sourceType = params.sourceType,
+                phoneNumber = params.phoneNumber,
+                voipApp = params.voipApp,
+                contactName = params.contactName,
+                memoSlug = params.memoSlug ?: "field_memo",
                 codec = codecProfile
             )
-            updateNotification()
 
-            val frameSamples = (sampleRateHz / 50).coerceAtLeast(320) // 20 ms DSP frames
-            val pcmBuffer = ShortArray(maxOf(frameSamples, minBufBytes / 2))
-            var encodedSampleCount = 0L
-            var lastUiPublishMs = 0L
+            var encoderStarted = false
+            try {
+                encoder.start(targetFile)
+                encoderStarted = true
+                if (!audioRecordStarted) {
+                    audioRecord.startRecording()
+                    audioRecordStarted = true
+                }
 
-            while (isRecording.get()) {
-                val read = audioRecord.read(pcmBuffer, 0, frameSamples)
-                if (read <= 0) {
-                    if (read == AudioRecord.ERROR_INVALID_OPERATION || read == AudioRecord.ERROR_BAD_VALUE) {
-                        finalError = "AudioRecord read error ($read)"
-                        break
+                isActivelyRecording.set(true)
+                var encodedSampleCount = 0L
+
+                val flushSamples = preRollSamplesToFlush
+                if (flushSamples != null && flushSamples.isNotEmpty()) {
+                    val chunk = ShortArray(frameSamples)
+                    var offset = 0
+                    while (offset < flushSamples.size) {
+                        val len = minOf(frameSamples, flushSamples.size - offset)
+                        System.arraycopy(flushSamples, offset, chunk, 0, len)
+                        dspPipeline.processPcm16InPlace(chunk, len)
+                        encoder.encodePcm16(chunk, len)
+                        offset += len
+                        encodedSampleCount += len.toLong()
                     }
-                    continue
-                }
-
-                if (isPaused.get()) {
-                    continue
-                }
-
-                val metrics = dspPipeline.processPcm16InPlace(pcmBuffer, read)
-                encoder.encodePcm16(pcmBuffer, read)
-                encodedSampleCount += read.toLong()
-
-                val nowMs = System.currentTimeMillis()
-                if (nowMs - lastUiPublishMs >= 65L) {
-                    lastUiPublishMs = nowMs
-                    val elapsedMs = (encodedSampleCount * 1_000L) / sampleRateHz.toLong()
-                    RecordingStateBus.onFrameTelemetry(
-                        elapsedMs = elapsedMs,
-                        inputRmsDb = metrics.inputRmsDb,
-                        outputRmsDb = metrics.outputRmsDb,
-                        appliedAgcGainDb = metrics.appliedAgcGainDb,
-                        normalizedLevel = metrics.normalizedLevel
+                    val initialElapsedMs = (encodedSampleCount * 1_000L) / sampleRateHz.toLong()
+                    val triggerMark = RecordingBookmark(
+                        offsetMs = initialElapsedMs,
+                        label = preRollTriggerLabel ?: "Pre-Roll Trigger",
+                        createdAtIso = SidecarStorageContract.formatUtcIsoTimestamp(System.currentTimeMillis())
+                    )
+                    RecordingStateBus.onPreRollPromotedToRecording(
+                        sourceType = params.sourceType,
+                        direction = params.direction,
+                        peerLabel = peerLabel,
+                        audioSourceActive = activeSource.wireName,
+                        codec = codecProfile,
+                        initialElapsedMs = initialElapsedMs,
+                        triggerBookmark = triggerMark
+                    )
+                } else {
+                    RecordingStateBus.onRecordingStarted(
+                        sourceType = params.sourceType,
+                        direction = params.direction,
+                        peerLabel = peerLabel,
+                        audioSourceActive = activeSource.wireName,
+                        codec = codecProfile
                     )
                 }
-            }
 
-            runCatching { audioRecord.stop() }
-            val bookmarksSnapshot = RecordingStateBus.state.value.bookmarks
-            val encodedResult = encoder.finish()
-            encoderStarted = false
+                registerShakeSensorIfEnabled(latestConfig)
+                updateNotification()
+                AimRecorderWidgetProvider.requestRefreshAll(applicationContext)
 
-            var finalized = storageManager.finalizeRecording(
-                encoded = encodedResult,
-                request = RecordingFinalizationRequest(
-                    sourceType = params.sourceType,
-                    direction = params.direction,
-                    phoneNumber = params.phoneNumber,
-                    contactName = params.contactName,
-                    voipApp = params.voipApp,
-                    startedAtEpochMs = params.startedAtEpochMs,
-                    audioSourceUsed = activeSource.wireName,
-                    dspAgcDb = effectiveAgcDb,
-                    bookmarks = bookmarksSnapshot
-                )
-            )
+                var lastUiPublishMs = 0L
 
-            // Post-hangup CallLog enrichment: Android 12+ hides caller ID until CallLog inserts the row after hangup.
-            if (finalized.kept &&
-                params.sourceType == RecordingSourceType.CELLULAR &&
-                params.phoneNumber.isNullOrBlank()
-            ) {
-                val enriched = resolvePostHangupCallerInfo(params.startedAtEpochMs)
-                if (enriched != null) {
-                    finalized = storageManager.renameAndEnrichCallRecording(
-                        finalized = finalized,
-                        resolvedPhoneNumber = enriched.first,
-                        resolvedContactName = enriched.second,
-                        startedAtEpochMs = params.startedAtEpochMs
-                    )
+                while (isActivelyRecording.get()) {
+                    val read = audioRecord.read(pcmBuffer, 0, frameSamples)
+                    if (read <= 0) {
+                        if (read == AudioRecord.ERROR_INVALID_OPERATION || read == AudioRecord.ERROR_BAD_VALUE) {
+                            finalError = "AudioRecord read error ($read)"
+                            break
+                        }
+                        continue
+                    }
+
+                    if (isPaused.get()) {
+                        continue
+                    }
+
+                    val metrics = dspPipeline.processPcm16InPlace(pcmBuffer, read)
+                    encoder.encodePcm16(pcmBuffer, read)
+                    encodedSampleCount += read.toLong()
+
+                    val nowMs = System.currentTimeMillis()
+                    if (nowMs - lastUiPublishMs >= 65L) {
+                        lastUiPublishMs = nowMs
+                        val elapsedMs = (encodedSampleCount * 1_000L) / sampleRateHz.toLong()
+                        RecordingStateBus.onFrameTelemetry(
+                            elapsedMs = elapsedMs,
+                            inputRmsDb = metrics.inputRmsDb,
+                            outputRmsDb = metrics.outputRmsDb,
+                            appliedAgcGainDb = metrics.appliedAgcGainDb,
+                            normalizedLevel = metrics.normalizedLevel
+                        )
+                    }
                 }
-            }
 
-            if (finalized.kept && finalized.audioFile != null && finalized.metadata != null) {
-                AimBackupHandshake.notifyRecordingFinalized(
-                    context = applicationContext,
-                    audioFile = finalized.audioFile,
-                    sidecarFile = finalized.sidecarFile,
-                    metadata = finalized.metadata
+                unregisterShakeSensor()
+                runCatching { audioRecord.stop() }
+                audioRecordStarted = false
+
+                val bookmarksSnapshot = RecordingStateBus.state.value.bookmarks
+                val encodedResult = encoder.finish()
+                encoderStarted = false
+
+                var finalized = storageManager.finalizeRecording(
+                    encoded = encodedResult,
+                    request = RecordingFinalizationRequest(
+                        sourceType = params.sourceType,
+                        direction = params.direction,
+                        phoneNumber = params.phoneNumber,
+                        contactName = params.contactName,
+                        voipApp = params.voipApp,
+                        startedAtEpochMs = params.startedAtEpochMs,
+                        audioSourceUsed = activeSource.wireName,
+                        dspAgcDb = effectiveAgcDb,
+                        bookmarks = bookmarksSnapshot
+                    )
                 )
-                val sec = finalized.metadata.durationMs / 1000.0
-                finalSummary = "Saved ${finalized.audioFile.name} (${String.format(Locale.US, "%.1fs", sec)}, ${bookmarksSnapshot.size} bookmarks)"
-                Log.i(TAG, finalSummary)
-            } else {
-                finalSummary = "Discarded short recording (${finalized.reason})"
-                Log.i(TAG, finalSummary)
+
+                // Post-hangup CallLog enrichment: Android 12+ hides caller ID until CallLog inserts the row after hangup.
+                if (finalized.kept &&
+                    params.sourceType == RecordingSourceType.CELLULAR &&
+                    params.phoneNumber.isNullOrBlank()
+                ) {
+                    val enriched = resolvePostHangupCallerInfo(params.startedAtEpochMs)
+                    if (enriched != null) {
+                        finalized = storageManager.renameAndEnrichCallRecording(
+                            finalized = finalized,
+                            resolvedPhoneNumber = enriched.first,
+                            resolvedContactName = enriched.second,
+                            startedAtEpochMs = params.startedAtEpochMs
+                        )
+                    }
+                }
+
+                if (finalized.kept && finalized.audioFile != null && finalized.metadata != null) {
+                    AimBackupHandshake.notifyRecordingFinalized(
+                        context = applicationContext,
+                        audioFile = finalized.audioFile,
+                        sidecarFile = finalized.sidecarFile,
+                        metadata = finalized.metadata
+                    )
+                    val sec = finalized.metadata.durationMs / 1000.0
+                    finalSummary = "Saved ${finalized.audioFile.name} (${String.format(Locale.US, "%.1fs", sec)}, ${bookmarksSnapshot.size} bookmarks)"
+                    Log.i(TAG, finalSummary)
+                } else {
+                    finalSummary = "Discarded short recording (${finalized.reason})"
+                    Log.i(TAG, finalSummary)
+                }
+            } catch (t: Throwable) {
+                if (encoderStarted) {
+                    runCatching { encoder.abort() }
+                }
+                throw t
             }
         } catch (t: Throwable) {
             Log.e(TAG, "Capture loop failed", t)
             finalError = t.message ?: t.javaClass.simpleName
-            if (encoderStarted) {
-                runCatching { encoder.abort() }
-            }
         } finally {
+            unregisterShakeSensor()
+            if (audioRecordStarted) {
+                runCatching { audioRecord.stop() }
+            }
             runCatching { audioRecord.release() }
-            isRecording.set(false)
+            isPreRollArmed.set(false)
+            isActivelyRecording.set(false)
             isPaused.set(false)
-            activeSessionParams = null
+            isSessionRunning.set(false)
             RecordingStateBus.onRecordingStopped(summary = finalSummary, error = finalError)
+            AimRecorderWidgetProvider.requestRefreshAll(applicationContext)
             stopForegroundCompat()
             stopSelf()
         }
+    }
+
+    private fun registerShakeSensorIfEnabled(config: RecorderAppConfig) {
+        if (!config.shakeToMarkEnabled || shakeSensorRegistered) return
+        val sm = getSystemService(SensorManager::class.java) ?: return
+        val accel = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
+        val sensitivity = config.resolvedShakeSensitivity()
+        shakeDetector = ShakeToMarkDetector(
+            ShakeDetectorConfig(thresholdMetersPerSecSq = sensitivity.thresholdMetersPerSecSq)
+        )
+        sensorManager = sm
+        val registered = sm.registerListener(shakeListener, accel, SensorManager.SENSOR_DELAY_GAME)
+        shakeSensorRegistered = registered
+        if (registered) {
+            Log.i(TAG, "Shake-to-Mark armed (${sensitivity.label}: ${sensitivity.thresholdMetersPerSecSq} m/s^2)")
+        }
+    }
+
+    private fun unregisterShakeSensor() {
+        if (shakeSensorRegistered) {
+            runCatching { sensorManager?.unregisterListener(shakeListener) }
+            shakeSensorRegistered = false
+        }
+        shakeDetector?.reset()
+        shakeDetector = null
+    }
+
+    private fun triggerBookmarkHapticPulse() {
+        runCatching {
+            val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                getSystemService(VibratorManager::class.java)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+            if (vibrator == null || !vibrator.hasVibrator()) return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(
+                    VibrationEffect.createOneShot(HAPTIC_PULSE_MS, VibrationEffect.DEFAULT_AMPLITUDE)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(HAPTIC_PULSE_MS)
+            }
+        }
+    }
+
+    private fun computeRawFrameMeter(samples: ShortArray, length: Int): Pair<Float, Float> {
+        if (length <= 0) return -96f to 0.04f
+        var sumSq = 0.0
+        for (i in 0 until length) {
+            val norm = samples[i].toDouble() / 32768.0
+            sumSq += norm * norm
+        }
+        val rms = sqrt(sumSq / length.toDouble())
+        val rmsDb = if (rms <= 1e-6) -96f else (20.0 * log10(rms)).toFloat().coerceIn(-96f, 0f)
+        val level = ((rmsDb + 60f) / 60f).coerceIn(0.04f, 1.0f)
+        return rmsDb to level
+    }
+
+    private fun resolvePeerLabel(params: ActiveSessionParams): String {
+        return params.contactName?.takeIf { it.isNotBlank() }
+            ?: params.phoneNumber?.takeIf { it.isNotBlank() }
+            ?: if (params.sourceType == RecordingSourceType.VOICE_MEMO) "Field Voice Memo" else "Active Call"
+    }
+
+    private fun loadAppConfig(): RecorderAppConfig {
+        return RecordingSettingsStore(
+            File(filesDir, RecordingSettingsStore.CONFIG_FILE_NAME)
+        ).load()
     }
 
     private data class OpenedAudioRecord(
@@ -403,7 +726,8 @@ class RecordingForegroundService : Service() {
                 )
                 if (minBuf <= 0) continue
 
-                val bufferSize = maxOf(minBuf * 2, rate / 5) // ~100 ms ring buffer
+                // ~1.0s AudioRecord buffer prevents overrun during retroactive Pre-Roll AAC flush.
+                val bufferSize = maxOf(minBuf * 4, rate * 2)
                 val record = runCatching {
                     AudioRecord(
                         androidSource,
@@ -502,23 +826,69 @@ class RecordingForegroundService : Service() {
 
     private fun updateNotification() {
         val state = RecordingStateBus.state.value
-        val title = if (state.status == CaptureStatus.PAUSED) {
-            "Paused: ${state.peerLabel.ifBlank { "A.I.M. Recorder" }}"
+        val notification = if (state.status == CaptureStatus.PRE_ROLL_ARMED) {
+            buildPreRollNotification(
+                durationSec = (state.preRollCapacityMs / 1_000L).toInt().coerceAtLeast(10),
+                bufferedSec = (state.preRollBufferedMs / 1_000L).coerceAtLeast(0L)
+            )
         } else {
-            "Recording: ${state.peerLabel.ifBlank { "A.I.M. Recorder" }}"
+            val title = if (state.status == CaptureStatus.PAUSED) {
+                "Paused: ${state.peerLabel.ifBlank { "A.I.M. Recorder" }}"
+            } else {
+                "Recording: ${state.peerLabel.ifBlank { "A.I.M. Recorder" }}"
+            }
+            val subtitle = "${state.codec.displayLabel} · ${state.audioSourceActive} · ${state.bookmarks.size} marks"
+            buildRecordingNotification(
+                title = title,
+                subtitle = subtitle,
+                paused = state.status == CaptureStatus.PAUSED,
+                bookmarkCount = state.bookmarks.size
+            )
         }
-        val subtitle = "${state.codec.displayLabel} · ${state.audioSourceActive} · ${state.bookmarks.size} marks"
-        val notification = buildNotification(
-            title = title,
-            subtitle = subtitle,
-            paused = state.status == CaptureStatus.PAUSED,
-            bookmarkCount = state.bookmarks.size
-        )
         val nm = getSystemService(NotificationManager::class.java)
         nm?.notify(NOTIFICATION_ID, notification)
     }
 
-    private fun buildNotification(
+    private fun buildPreRollNotification(
+        durationSec: Int,
+        bufferedSec: Long
+    ): Notification {
+        val launchIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val contentPending = PendingIntent.getActivity(
+            this,
+            100,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val savePending = PendingIntent.getService(
+            this,
+            104,
+            Intent(this, RecordingForegroundService::class.java).setAction(ACTION_SAVE_PREROLL),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val disarmPending = PendingIntent.getService(
+            this,
+            105,
+            Intent(this, RecordingForegroundService::class.java).setAction(ACTION_STOP_RECORDING),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle("Audio Dashcam Armed (${bufferedSec}s / ${durationSec}s RAM)")
+            .setContentText("Zero disk writes · Tap Save to capture last ${durationSec}s")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setContentIntent(contentPending)
+            .addAction(0, "Save ${durationSec}s", savePending)
+            .addAction(0, "Disarm", disarmPending)
+            .build()
+    }
+
+    private fun buildRecordingNotification(
         title: String,
         subtitle: String,
         paused: Boolean,
@@ -543,7 +913,10 @@ class RecordingForegroundService : Service() {
         val bookmarkPending = PendingIntent.getService(
             this,
             102,
-            Intent(this, RecordingForegroundService::class.java).setAction(ACTION_ADD_BOOKMARK),
+            Intent(this, RecordingForegroundService::class.java).apply {
+                action = ACTION_ADD_BOOKMARK
+                putExtra(EXTRA_TRIGGER_HAPTIC, true)
+            },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val stopPending = PendingIntent.getService(
@@ -576,7 +949,7 @@ class RecordingForegroundService : Service() {
                 "Active Call & Memo Recording",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Live recording telemetry with Pause, Bookmark, and Stop controls."
+                description = "Live recording telemetry with Pause, Bookmark, Pre-Roll Dashcam, and Stop controls."
                 setShowBadge(false)
             }
             nm.createNotificationChannel(channel)
@@ -596,8 +969,11 @@ class RecordingForegroundService : Service() {
         private const val TAG = "RecordingFgService"
         private const val CHANNEL_ID = "aim_recorder_capture"
         private const val NOTIFICATION_ID = 4101
+        private const val HAPTIC_PULSE_MS = 45L
 
         const val ACTION_START_RECORDING = "com.aim.recorder.action.START_RECORDING"
+        const val ACTION_ARM_PREROLL = "com.aim.recorder.action.ARM_PREROLL"
+        const val ACTION_SAVE_PREROLL = "com.aim.recorder.action.SAVE_PREROLL"
         const val ACTION_TOGGLE_PAUSE = "com.aim.recorder.action.TOGGLE_PAUSE"
         const val ACTION_ADD_BOOKMARK = "com.aim.recorder.action.ADD_BOOKMARK"
         const val ACTION_STOP_RECORDING = "com.aim.recorder.action.STOP_RECORDING"
@@ -609,6 +985,8 @@ class RecordingForegroundService : Service() {
         const val EXTRA_VOIP_APP = "extra_voip_app"
         const val EXTRA_MEMO_SLUG = "extra_memo_slug"
         const val EXTRA_BOOKMARK_LABEL = "extra_bookmark_label"
+        const val EXTRA_PREROLL_DURATION_SEC = "extra_preroll_duration_sec"
+        const val EXTRA_TRIGGER_HAPTIC = "extra_trigger_haptic"
 
         fun startRecording(
             context: Context,
@@ -631,15 +1009,42 @@ class RecordingForegroundService : Service() {
             ContextCompat.startForegroundService(context, intent)
         }
 
+        fun armPreRoll(
+            context: Context,
+            durationSeconds: Int? = null
+        ) {
+            val intent = Intent(context, RecordingForegroundService::class.java).apply {
+                action = ACTION_ARM_PREROLL
+                if (durationSeconds != null) {
+                    putExtra(EXTRA_PREROLL_DURATION_SEC, durationSeconds)
+                }
+            }
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun savePreRoll(
+            context: Context,
+            memoSlug: String? = null,
+            triggerLabel: String? = null
+        ) {
+            val intent = Intent(context, RecordingForegroundService::class.java).apply {
+                action = ACTION_SAVE_PREROLL
+                if (!memoSlug.isNullOrBlank()) putExtra(EXTRA_MEMO_SLUG, memoSlug)
+                if (!triggerLabel.isNullOrBlank()) putExtra(EXTRA_BOOKMARK_LABEL, triggerLabel)
+            }
+            ContextCompat.startForegroundService(context, intent)
+        }
+
         fun togglePause(context: Context) {
             val intent = Intent(context, RecordingForegroundService::class.java).setAction(ACTION_TOGGLE_PAUSE)
             context.startService(intent)
         }
 
-        fun addBookmark(context: Context, label: String? = null) {
+        fun addBookmark(context: Context, label: String? = null, triggerHaptic: Boolean = false) {
             val intent = Intent(context, RecordingForegroundService::class.java).apply {
                 action = ACTION_ADD_BOOKMARK
                 if (!label.isNullOrBlank()) putExtra(EXTRA_BOOKMARK_LABEL, label)
+                if (triggerHaptic) putExtra(EXTRA_TRIGGER_HAPTIC, true)
             }
             context.startService(intent)
         }

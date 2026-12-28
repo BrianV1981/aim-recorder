@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.update
 
 enum class CaptureStatus {
     IDLE,
+    PRE_ROLL_ARMED,
     RECORDING,
     PAUSED
 }
@@ -22,6 +23,8 @@ data class RecordingTelemetryState(
     val audioSourceActive: String = "VOICE_RECOGNITION",
     val codec: AudioCodecProfile = AudioCodecProfile.DEFAULT,
     val elapsedMs: Long = 0L,
+    val preRollBufferedMs: Long = 0L,
+    val preRollCapacityMs: Long = 60_000L,
     val inputRmsDb: Float = -96f,
     val outputRmsDb: Float = -96f,
     val appliedAgcGainDb: Float = 0f,
@@ -40,7 +43,7 @@ data class RecordingTelemetryState(
 
 /**
  * Pure-JVM reactive state holder synchronizing capture services, notification actions,
- * and the Compose UI in real time.
+ * widgets, and the Compose UI in real time.
  */
 object RecordingStateBus {
     private val _state = MutableStateFlow(RecordingTelemetryState())
@@ -56,6 +59,73 @@ object RecordingStateBus {
 
     fun setActiveVoipPackage(packageName: String?) {
         _state.update { it.copy(activeVoipPackage = packageName) }
+    }
+
+    fun onPreRollArmed(
+        capacityMs: Long,
+        audioSourceActive: String
+    ) {
+        _state.update {
+            it.copy(
+                status = CaptureStatus.PRE_ROLL_ARMED,
+                sourceType = RecordingSourceType.VOICE_MEMO,
+                direction = CallDirection.UNKNOWN,
+                peerLabel = "Audio Dashcam (${capacityMs / 1_000L}s RAM)",
+                audioSourceActive = audioSourceActive,
+                elapsedMs = 0L,
+                preRollBufferedMs = 0L,
+                preRollCapacityMs = capacityMs.coerceAtLeast(1_000L),
+                inputRmsDb = -96f,
+                outputRmsDb = -96f,
+                appliedAgcGainDb = 0f,
+                waveformBars = List(RecordingTelemetryState.WAVEFORM_BAR_COUNT) { 0.04f },
+                bookmarks = emptyList(),
+                lastError = null
+            )
+        }
+    }
+
+    fun onPreRollTelemetry(
+        bufferedMs: Long,
+        capacityMs: Long,
+        inputRmsDb: Float,
+        normalizedLevel: Float
+    ) {
+        _state.update { current ->
+            if (current.status != CaptureStatus.PRE_ROLL_ARMED) return@update current
+            current.copy(
+                preRollBufferedMs = bufferedMs.coerceAtLeast(0L),
+                preRollCapacityMs = capacityMs.coerceAtLeast(1_000L),
+                inputRmsDb = inputRmsDb,
+                outputRmsDb = inputRmsDb,
+                waveformBars = appendWaveformBar(current.waveformBars, normalizedLevel)
+            )
+        }
+    }
+
+    fun onPreRollPromotedToRecording(
+        sourceType: RecordingSourceType,
+        direction: CallDirection,
+        peerLabel: String,
+        audioSourceActive: String,
+        codec: AudioCodecProfile,
+        initialElapsedMs: Long,
+        triggerBookmark: RecordingBookmark?
+    ) {
+        _state.update {
+            it.copy(
+                status = CaptureStatus.RECORDING,
+                sourceType = sourceType,
+                direction = direction,
+                peerLabel = peerLabel,
+                audioSourceActive = audioSourceActive,
+                codec = codec,
+                elapsedMs = initialElapsedMs.coerceAtLeast(0L),
+                preRollBufferedMs = 0L,
+                bookmarks = listOfNotNull(triggerBookmark),
+                lastError = null
+            )
+        }
     }
 
     fun onRecordingStarted(
@@ -74,6 +144,7 @@ object RecordingStateBus {
                 audioSourceActive = audioSourceActive,
                 codec = codec,
                 elapsedMs = 0L,
+                preRollBufferedMs = 0L,
                 inputRmsDb = -96f,
                 outputRmsDb = -96f,
                 appliedAgcGainDb = 0f,
@@ -86,7 +157,7 @@ object RecordingStateBus {
 
     fun onPausedChanged(paused: Boolean) {
         _state.update { current ->
-            if (current.status == CaptureStatus.IDLE) {
+            if (current.status != CaptureStatus.RECORDING && current.status != CaptureStatus.PAUSED) {
                 current
             } else {
                 current.copy(status = if (paused) CaptureStatus.PAUSED else CaptureStatus.RECORDING)
@@ -103,23 +174,12 @@ object RecordingStateBus {
     ) {
         _state.update { current ->
             if (current.status != CaptureStatus.RECORDING) return@update current
-            val nextBars = ArrayList<Float>(RecordingTelemetryState.WAVEFORM_BAR_COUNT).apply {
-                val existing = current.waveformBars
-                val startIdx = (existing.size - RecordingTelemetryState.WAVEFORM_BAR_COUNT + 1).coerceAtLeast(0)
-                for (i in startIdx until existing.size) {
-                    add(existing[i])
-                }
-                while (size < RecordingTelemetryState.WAVEFORM_BAR_COUNT - 1) {
-                    add(0.04f)
-                }
-                add(normalizedLevel.coerceIn(0.04f, 1.0f))
-            }
             current.copy(
                 elapsedMs = elapsedMs,
                 inputRmsDb = inputRmsDb,
                 outputRmsDb = outputRmsDb,
                 appliedAgcGainDb = appliedAgcGainDb,
-                waveformBars = nextBars
+                waveformBars = appendWaveformBar(current.waveformBars, normalizedLevel)
             )
         }
     }
@@ -130,7 +190,9 @@ object RecordingStateBus {
     ): RecordingBookmark? {
         var added: RecordingBookmark? = null
         _state.update { current ->
-            if (current.status == CaptureStatus.IDLE) return@update current
+            if (current.status != CaptureStatus.RECORDING && current.status != CaptureStatus.PAUSED) {
+                return@update current
+            }
             val index = current.bookmarks.size + 1
             val resolvedLabel = label?.trim().takeUnless { it.isNullOrEmpty() } ?: "Bookmark #$index"
             val bookmark = RecordingBookmark(
@@ -152,6 +214,7 @@ object RecordingStateBus {
                 direction = CallDirection.UNKNOWN,
                 peerLabel = "",
                 elapsedMs = 0L,
+                preRollBufferedMs = 0L,
                 inputRmsDb = -96f,
                 outputRmsDb = -96f,
                 appliedAgcGainDb = 0f,
@@ -165,5 +228,18 @@ object RecordingStateBus {
 
     fun resetForTest() {
         _state.value = RecordingTelemetryState()
+    }
+
+    private fun appendWaveformBar(existing: List<Float>, normalizedLevel: Float): List<Float> {
+        return ArrayList<Float>(RecordingTelemetryState.WAVEFORM_BAR_COUNT).apply {
+            val startIdx = (existing.size - RecordingTelemetryState.WAVEFORM_BAR_COUNT + 1).coerceAtLeast(0)
+            for (i in startIdx until existing.size) {
+                add(existing[i])
+            }
+            while (size < RecordingTelemetryState.WAVEFORM_BAR_COUNT - 1) {
+                add(0.04f)
+            }
+            add(normalizedLevel.coerceIn(0.04f, 1.0f))
+        }
     }
 }

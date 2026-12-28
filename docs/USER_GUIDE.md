@@ -39,15 +39,54 @@ On non-root Android 10–15 handsets, Android's Bluetooth SCO audio router restr
 
 ---
 
-## 4. Live Bookmarks, Inline Notes & Quick Settings Tile
+## 4. Instant Capture Triggers (`v0.4.0`)
 
-- **During a Call or Memo:** Tap **+Mark** in the notification shade or tap quick presets (`Quote`, `Address`, `Action Item`, `Follow-up`) in the **Studio** tab to drop timestamped bookmarks into the recording's `.props/<stem>.json` sidecar.
-- **Reviewing in the Feed Tab:** Search by caller, filename, note text, or bookmark label; tap any recording to scrub playback, jump directly to bookmark markers, drop new marks at the playhead, or save inline notes.
-- **1-Tap Lock Screen / Shade Memos:** Swipe down Android Quick Settings → **Edit** → add the **A.I.M. Memo** tile to start/stop field memos from any screen.
+### Pre-Roll "Audio Dashcam" Circular RAM Buffer (`30s / 60s / 180s`)
+- Arm Dashcam mode from the **Studio** tab (`Arm Audio Dashcam`) or the **4×1 Home Screen Widget** (`ARM 60s`).
+- Audio loops continuously in a pure-RAM PCM-16 ring buffer (`30s ≈ 1.9 MB`, `60s ≈ 3.8 MB`, `180s ≈ 11.5 MB`) with **zero flash storage wear** until triggered.
+- Tap **Save Last 60s** (in Studio, notification shade, widget, Quick Tile, or Automation Intent) to retroactively flush the buffered audio through Whisper-first DSP into an `.m4a` file, stamp a `Pre-Roll Trigger` bookmark at the exact trigger moment, and seamlessly continue recording live until you tap **Stop**.
+- Incoming cellular or VoIP calls automatically preempt Dashcam mode so calls always capture cleanly.
+
+### Shake-to-Mark Eyes-Free Haptic Bookmarks
+- Enabled by default (`Settings → Capture → Shake-to-Mark Bookmarks`, configurable `Sensitive / Balanced / Firm` with a `1.8s` debounce cooldown).
+- Deliberately shake the handset mid-call or mid-memo to stamp a timestamped `Shake Mark` into `.props/<stem>.json` with a crisp `45 ms` haptic confirmation pulse — without waking or looking at the screen.
+
+### `1×1` & `4×1` Home Screen Widgets + Quick Settings Tile
+- **1×1 `A.I.M. Memo` Widget:** Instant 1-tap background Field Voice Memo start/stop (or Pre-Roll save when armed), dynamically themed to your active 6-theme A.I.M. palette.
+- **4×1 `A.I.M. Studio Bar` Widget:** Live status header + `MEMO / STOP`, `+MARK`, and `ARM / SAVE Pre-Roll` buttons.
+- **Quick Settings Tile:** Swipe down Android Quick Settings → **Edit** → add the **A.I.M. Memo** tile for lock-screen / any-screen memo capture.
+
+### Public Automation Intent API (Tasker, MacroDroid, Bluetooth Buttons & Android Auto)
+Enable or disable in `Settings → Capture → Public Automation Intent API` (default `ON`). Target package: `com.aim.recorder`, explicit receiver: `com.aim.recorder/.capture.AutomationIntentReceiver`.
+
+| Action | Optional Extras | Effect |
+|---|---|---|
+| `com.aim.recorder.intent.START_MEMO` | `memo_slug` or `title` or `label` (String) | Starts background Field Voice Memo |
+| `com.aim.recorder.intent.STOP` | — | Stops active recording or disarms Pre-Roll |
+| `com.aim.recorder.intent.ADD_BOOKMARK` | `label` (String) | Drops live bookmark + haptic pulse |
+| `com.aim.recorder.intent.ARM_PREROLL` | `duration_sec` (Int/String, `10..300`) | Arms Pre-Roll Audio Dashcam RAM buffer |
+| `com.aim.recorder.intent.SAVE_PREROLL` | `memo_slug` / `title`, `label` (String) | Retroactively flushes Pre-Roll buffer to `.m4a` + continues live |
+
+#### Copy-Paste Automation Recipes
+- **ADB Quick Test:**
+  ```bash
+  adb shell am broadcast -a com.aim.recorder.intent.START_MEMO -n com.aim.recorder/.capture.AutomationIntentReceiver --es memo_slug "site_walk"
+  adb shell am broadcast -a com.aim.recorder.intent.ADD_BOOKMARK -n com.aim.recorder/.capture.AutomationIntentReceiver --es label "Key Quote"
+  adb shell am broadcast -a com.aim.recorder.intent.STOP -n com.aim.recorder/.capture.AutomationIntentReceiver
+  ```
+- **Tasker (`Send Intent` Action):** Action = `com.aim.recorder.intent.SAVE_PREROLL`, Package = `com.aim.recorder`, Class = `com.aim.recorder.capture.AutomationIntentReceiver`, Target = `Broadcast Receiver`, Extra = `label:Car Idea`.
+- **MacroDroid (`Send Intent` Action):** Target = `Broadcast`, Action = `com.aim.recorder.intent.START_MEMO`, Package = `com.aim.recorder`, Class = `com.aim.recorder.capture.AutomationIntentReceiver`. Bind to **Bluetooth Media Button Double-Click**, **Flic Button**, or **Volume Key Long-Press** (via Key Mapper).
+- **Android Auto / Google Assistant Voice Routine:** Create a Google Assistant Routine (`"Hey Google, start A.I.M. memo"` or `"Save last minute"`) that invokes a Tasker/MacroDroid shortcut firing `START_MEMO`, `ARM_PREROLL` (on Car Bluetooth connect), or `SAVE_PREROLL` completely hands-free!
 
 ---
 
-## 5. Open Storage & `aim-mobile-backup` Handshake
+## 5. Reviewing Feed, Bookmarks & Inline Notes
+
+- **Reviewing in the Feed Tab:** Search by caller, filename, note text, or bookmark label; tap any recording to scrub playback, jump directly to bookmark markers, nudge/rename/delete bookmarks inline, or save inline notes directly into `.props/<stem>.json`.
+
+---
+
+## 6. Open Storage & `aim-mobile-backup` Handshake
 
 - **Folder:** `/storage/emulated/0/Documents/AIMRecorder/All/`
 - **Sidecars:** `.props/<stem>.json` (Schema `v2.0` with `sha256`, `bookmarks[]`, `notes`, `dsp_agc_db`, plus TalkerACR-compatible aliases).

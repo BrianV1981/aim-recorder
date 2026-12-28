@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- Canonical open storage: /storage/emulated/0/Documents/AIMRecorder/All + .props -->
     <uses-permission
@@ -72,6 +73,49 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- Public Automation Intent API (Tasker, MacroDroid, Bluetooth buttons, Android Auto) -->
+        <receiver
+            android:name=".capture.AutomationIntentReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.aim.recorder.intent.START_MEMO" />
+                <action android:name="com.aim.recorder.intent.STOP" />
+                <action android:name="com.aim.recorder.intent.ADD_BOOKMARK" />
+                <action android:name="com.aim.recorder.intent.SAVE_PREROLL" />
+                <action android:name="com.aim.recorder.intent.ARM_PREROLL" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 1x1 Home Screen Widget (Instant Field Voice Memo Toggle) -->
+        <receiver
+            android:name=".ui.widget.AimRecorderCompactWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_compact_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.aim.recorder.widget.ACTION_TOGGLE_MEMO" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_compact_1x1" />
+        </receiver>
+
+        <!-- 4x1 Home Screen Widget (Live Status + Memo + Mark + Pre-Roll Dashcam Bar) -->
+        <receiver
+            android:name=".ui.widget.AimRecorderBarWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_bar_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.aim.recorder.widget.ACTION_TOGGLE_MEMO" />
+                <action android:name="com.aim.recorder.widget.ACTION_ADD_BOOKMARK" />
+                <action android:name="com.aim.recorder.widget.ACTION_PREROLL_ACTION" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_bar_4x1" />
+        </receiver>
     </application>
 
 </manifest>

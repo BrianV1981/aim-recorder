@@ -4,7 +4,9 @@ import com.aim.recorder.calibration.AudioSourceCandidate
 import com.aim.recorder.capture.RecordingRulesConfig
 import com.aim.recorder.capture.RecordingSourceType
 import com.aim.recorder.capture.RuleFilterMode
+import com.aim.recorder.capture.ShakeSensitivity
 import com.aim.recorder.dsp.DspConfig
+import com.aim.recorder.dsp.PreRollRingBuffer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -28,9 +30,17 @@ data class RecorderAppConfig(
     @SerialName("record_unknown_numbers") val recordUnknownNumbers: Boolean = true,
     @SerialName("filter_mode") val filterMode: String = RuleFilterMode.RECORD_ALL.name,
     @SerialName("allowlist_numbers") val allowlistNumbers: List<String> = emptyList(),
-    @SerialName("blocklist_numbers") val blocklistNumbers: List<String> = emptyList()
+    @SerialName("blocklist_numbers") val blocklistNumbers: List<String> = emptyList(),
+    @SerialName("pre_roll_duration_sec") val preRollDurationSec: Int = PreRollRingBuffer.DEFAULT_DURATION_SECONDS,
+    @SerialName("shake_to_mark_enabled") val shakeToMarkEnabled: Boolean = true,
+    @SerialName("shake_sensitivity") val shakeSensitivity: String = ShakeSensitivity.BALANCED.key,
+    @SerialName("automation_api_enabled") val automationApiEnabled: Boolean = true
 ) {
     fun resolvedCodec(): AudioCodecProfile = AudioCodecProfile.fromId(codecId)
+
+    fun resolvedPreRollDurationSec(): Int = PreRollRingBuffer.sanitizeDurationSeconds(preRollDurationSec)
+
+    fun resolvedShakeSensitivity(): ShakeSensitivity = ShakeSensitivity.fromKey(shakeSensitivity)
 
     fun resolvedAudioSource(): AudioSourceCandidate =
         AudioSourceCandidate.entries.firstOrNull {

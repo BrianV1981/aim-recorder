@@ -79,6 +79,7 @@ import com.aim.recorder.ui.theme.JetBrainsMonoFamily
 import com.aim.recorder.ui.theme.LocalAimTokens
 import com.aim.recorder.ui.theme.LocalMatrixScramblePulse
 import com.aim.recorder.ui.theme.LocalMatrixScrambleTick
+import com.aim.recorder.ui.widget.AimRecorderWidgetProvider
 import java.io.File
 
 class MainActivity : FragmentActivity() {
@@ -98,6 +99,7 @@ class MainActivity : FragmentActivity() {
                     onConfigChanged = { updated ->
                         appConfig = updated
                         settingsStore.save(updated)
+                        AimRecorderWidgetProvider.requestRefreshAll(applicationContext)
                     }
                 )
             }
@@ -248,8 +250,16 @@ private fun AimRecorderAppShell(
                             )
                         }
                         AimMonospacePill(
-                            text = if (isCaptureBusy) telemetry.status.name else "v0.3.4",
-                            accentColor = if (isCaptureBusy) tokens.statusError else tokens.accent,
+                            text = when (telemetry.status) {
+                                CaptureStatus.IDLE -> "v0.4.0"
+                                CaptureStatus.PRE_ROLL_ARMED -> "PRE-ROLL"
+                                CaptureStatus.RECORDING, CaptureStatus.PAUSED -> telemetry.status.name
+                            },
+                            accentColor = when (telemetry.status) {
+                                CaptureStatus.IDLE -> tokens.accent
+                                CaptureStatus.PRE_ROLL_ARMED -> tokens.accentSecondary
+                                CaptureStatus.RECORDING, CaptureStatus.PAUSED -> tokens.statusError
+                            },
                             leadingDot = true,
                             pulsing = isCaptureBusy || readiness.isAccessibilityLive
                         )
@@ -318,6 +328,7 @@ private fun AimRecorderAppShell(
 
                         RecorderTab.STUDIO -> VoiceMemoStudioScreen(
                             telemetry = telemetry,
+                            appConfig = appConfig,
                             hasMicPermission = readiness.hasMicPermission,
                             onRequestMicPermission = {
                                 runtimePermissionsLauncher.launch(requiredRuntimePermissions)

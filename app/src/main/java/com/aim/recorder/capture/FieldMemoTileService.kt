@@ -16,29 +16,45 @@ class FieldMemoTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val currentStatus = RecordingStateBus.state.value.status
-        if (currentStatus == CaptureStatus.IDLE) {
-            RecordingForegroundService.startRecording(
-                context = applicationContext,
-                sourceType = RecordingSourceType.VOICE_MEMO,
-                memoSlug = "quick_memo"
-            )
-            updateTileState(active = true)
-        } else {
-            RecordingForegroundService.stopRecording(applicationContext)
-            updateTileState(active = false)
+        when (RecordingStateBus.state.value.status) {
+            CaptureStatus.IDLE -> {
+                RecordingForegroundService.startRecording(
+                    context = applicationContext,
+                    sourceType = RecordingSourceType.VOICE_MEMO,
+                    memoSlug = "quick_memo"
+                )
+                updateTileVisual(CaptureStatus.RECORDING)
+            }
+
+            CaptureStatus.PRE_ROLL_ARMED -> {
+                RecordingForegroundService.savePreRoll(
+                    context = applicationContext,
+                    memoSlug = "preroll_memo",
+                    triggerLabel = "Quick Tile Save"
+                )
+                updateTileVisual(CaptureStatus.RECORDING)
+            }
+
+            CaptureStatus.RECORDING,
+            CaptureStatus.PAUSED -> {
+                RecordingForegroundService.stopRecording(applicationContext)
+                updateTileVisual(CaptureStatus.IDLE)
+            }
         }
     }
 
     private fun syncTileVisual() {
-        val active = RecordingStateBus.state.value.status != CaptureStatus.IDLE
-        updateTileState(active)
+        updateTileVisual(RecordingStateBus.state.value.status)
     }
 
-    private fun updateTileState(active: Boolean) {
+    private fun updateTileVisual(status: CaptureStatus) {
         val tile = qsTile ?: return
-        tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = if (active) "Stop Memo" else "A.I.M. Memo"
+        tile.state = if (status == CaptureStatus.IDLE) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
+        tile.label = when (status) {
+            CaptureStatus.IDLE -> "A.I.M. Memo"
+            CaptureStatus.PRE_ROLL_ARMED -> "Save Pre-Roll"
+            CaptureStatus.RECORDING, CaptureStatus.PAUSED -> "Stop Memo"
+        }
         tile.updateTile()
     }
 }

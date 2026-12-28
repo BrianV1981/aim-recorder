@@ -16,9 +16,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -40,6 +42,9 @@ import com.aim.recorder.capture.CaptureStatus
 import com.aim.recorder.capture.RecordingForegroundService
 import com.aim.recorder.capture.RecordingSourceType
 import com.aim.recorder.capture.RecordingTelemetryState
+import com.aim.recorder.dsp.PreRollRingBuffer
+import com.aim.recorder.storage.AudioCodecProfile
+import com.aim.recorder.storage.RecorderAppConfig
 import com.aim.recorder.ui.components.AimGlassCard
 import com.aim.recorder.ui.components.AimInfoBubble
 import com.aim.recorder.ui.components.AimMatrixButton
@@ -58,6 +63,7 @@ import java.util.Locale
 @Composable
 fun VoiceMemoStudioScreen(
     telemetry: RecordingTelemetryState,
+    appConfig: RecorderAppConfig,
     hasMicPermission: Boolean,
     onRequestMicPermission: () -> Unit
 ) {
@@ -66,7 +72,15 @@ fun VoiceMemoStudioScreen(
     val pulseGlobal = LocalMatrixScramblePulse.current
     var memoTitle by remember { mutableStateOf("") }
     var customMarkLabel by remember { mutableStateOf("") }
+
+    val isPreRollArmed = telemetry.status == CaptureStatus.PRE_ROLL_ARMED
+    val isRecordingOrPaused = telemetry.status == CaptureStatus.RECORDING || telemetry.status == CaptureStatus.PAUSED
     val isActive = telemetry.status != CaptureStatus.IDLE
+    val preRollSec = appConfig.resolvedPreRollDurationSec()
+    val preRollRamMb = PreRollRingBuffer.estimatedMegabytes(
+        AudioCodecProfile.AAC_M4A.defaultSampleRateHz,
+        preRollSec
+    )
 
     val quickMarkPresets = remember { listOf("Quote", "Address", "Action Item", "Follow-up") }
 
@@ -77,32 +91,51 @@ fun VoiceMemoStudioScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        AimGlassCard(highlighted = isActive) {
+        AimGlassCard(
+            highlighted = isActive,
+            accentBorder = if (isPreRollArmed) tokens.accentSecondary.copy(alpha = 0.6f) else null
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AimSectionLabel(
-                    text = if (isActive) "LIVE ${telemetry.sourceType?.wireValue ?: "CAPTURE"}" else "FIELD VOICE MEMO STUDIO"
+                    text = when {
+                        isPreRollArmed -> "PRE-ROLL AUDIO DASHCAM ARMED"
+                        isRecordingOrPaused -> "LIVE ${telemetry.sourceType?.wireValue ?: "CAPTURE"}"
+                        else -> "FIELD VOICE MEMO STUDIO"
+                    }
                 )
                 AimInfoBubble(
-                    title = "Whisper-First Memo Pipeline",
-                    body = "Field memos stream through the 80 Hz High-Pass Filter, Adaptive AGC, and Soft Limiter directly into 48 kbps AAC-LC (.m4a) with timestamped bookmarks inside .props JSON so aim-mobile-backup ships them straight into your Daily Notes."
+                    title = "Whisper-First Memo & Dashcam Pipeline",
+                    body = "Field memos stream through the 80 Hz High-Pass Filter, Adaptive AGC, and Soft Limiter directly into 48 kbps AAC-LC (.m4a).\n\nPre-Roll Audio Dashcam continuously loops the last 30s, 60s, or 180s in RAM with zero flash storage wear until you tap Save Last Ns — retroactively encoding the buffered audio, stamping a Trigger Point bookmark, and continuing live."
                 )
             }
 
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = formatStudioDuration(telemetry.elapsedMs),
+                text = if (isPreRollArmed) {
+                    "${formatStudioDuration(telemetry.preRollBufferedMs)} / ${formatStudioDuration(telemetry.preRollCapacityMs)}"
+                } else {
+                    formatStudioDuration(telemetry.elapsedMs)
+                },
                 fontFamily = JetBrainsMonoFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 36.sp,
-                color = if (isActive) tokens.accent else tokens.textPrimary
+                fontSize = 34.sp,
+                color = when {
+                    isPreRollArmed -> tokens.accentSecondary
+                    isRecordingOrPaused -> tokens.accent
+                    else -> tokens.textPrimary
+                }
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "OUT ${formatStudioDb(telemetry.outputRmsDb)} · AGC +${String.format(Locale.US, "%.1f", telemetry.appliedAgcGainDb)} dB · ${telemetry.audioSourceActive}",
+                text = if (isPreRollArmed) {
+                    "ZERO DISK WRITES · ${String.format(Locale.US, "%.1f", preRollRamMb)} MB RAM · ${telemetry.audioSourceActive}"
+                } else {
+                    "OUT ${formatStudioDb(telemetry.outputRmsDb)} · AGC +${String.format(Locale.US, "%.1f", telemetry.appliedAgcGainDb)} dB · ${telemetry.audioSourceActive}"
+                },
                 fontFamily = JetBrainsMonoFamily,
                 fontSize = 11.sp,
                 color = tokens.textMuted
@@ -112,132 +145,219 @@ fun VoiceMemoStudioScreen(
             LiveWaveformCanvas(
                 levels = telemetry.waveformBars,
                 height = 76.dp,
-                activeColor = if (telemetry.status == CaptureStatus.PAUSED) tokens.statusWarning else tokens.accent
+                activeColor = when (telemetry.status) {
+                    CaptureStatus.PAUSED -> tokens.statusWarning
+                    CaptureStatus.PRE_ROLL_ARMED -> tokens.accentSecondary
+                    else -> tokens.accent
+                }
             )
 
             Spacer(modifier = Modifier.height(14.dp))
-            if (!isActive) {
-                OutlinedTextField(
-                    value = memoTitle,
-                    onValueChange = { memoTitle = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Memo Title (Optional)") }
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                AimMatrixButton(
-                    text = "Start 1-Tap Field Memo",
-                    icon = Icons.Outlined.Mic,
-                    iconSize = 20.dp,
-                    fontSize = 15.sp,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    onClick = {
-                        if (!hasMicPermission) {
-                            onRequestMicPermission()
-                        } else {
-                            RecordingForegroundService.startRecording(
-                                context = context,
-                                sourceType = RecordingSourceType.VOICE_MEMO,
-                                memoSlug = memoTitle.trim().ifEmpty { "field_memo" }
+            when {
+                !isActive -> {
+                    OutlinedTextField(
+                        value = memoTitle,
+                        onValueChange = { memoTitle = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Memo Title (Optional)") }
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    AimMatrixButton(
+                        text = "Start 1-Tap Field Memo",
+                        icon = Icons.Outlined.Mic,
+                        iconSize = 20.dp,
+                        fontSize = 15.sp,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        onClick = {
+                            if (!hasMicPermission) {
+                                onRequestMicPermission()
+                            } else {
+                                RecordingForegroundService.startRecording(
+                                    context = context,
+                                    sourceType = RecordingSourceType.VOICE_MEMO,
+                                    memoSlug = memoTitle.trim().ifEmpty { "field_memo" }
+                                )
+                            }
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    AimMatrixOutlinedButton(
+                        text = "Arm Audio Dashcam (${preRollSec}s RAM)",
+                        icon = Icons.Outlined.History,
+                        iconSize = 18.dp,
+                        textColor = tokens.accentSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        onClick = {
+                            if (!hasMicPermission) {
+                                onRequestMicPermission()
+                            } else {
+                                RecordingForegroundService.armPreRoll(
+                                    context = context,
+                                    durationSeconds = preRollSec
+                                )
+                            }
+                        }
+                    )
+                }
+
+                isPreRollArmed -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AimMatrixButton(
+                            text = "Save Last ${preRollSec}s",
+                            icon = Icons.Outlined.Save,
+                            iconSize = 17.dp,
+                            containerColor = tokens.accentSecondary,
+                            contentColor = tokens.accentFg,
+                            fontSize = 13.sp,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1.3f),
+                            onClick = {
+                                RecordingForegroundService.savePreRoll(
+                                    context = context,
+                                    memoSlug = memoTitle.trim().ifEmpty { "preroll_memo" },
+                                    triggerLabel = "Pre-Roll Trigger"
+                                )
+                            }
+                        )
+                        AimMatrixOutlinedButton(
+                            text = "Disarm",
+                            icon = Icons.Outlined.Stop,
+                            iconSize = 16.dp,
+                            textColor = tokens.statusError,
+                            fontSize = 12.sp,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(0.9f),
+                            onClick = { RecordingForegroundService.stopRecording(context) }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Incoming phone & VoIP calls automatically preempt Dashcam mode so calls always capture cleanly.",
+                        fontFamily = InterFontFamily,
+                        fontSize = 11.sp,
+                        color = tokens.textMuted
+                    )
+                }
+
+                else -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AimMatrixOutlinedButton(
+                            text = if (telemetry.status == CaptureStatus.PAUSED) "Resume" else "Pause",
+                            icon = if (telemetry.status == CaptureStatus.PAUSED) {
+                                Icons.Outlined.PlayArrow
+                            } else {
+                                Icons.Outlined.Pause
+                            },
+                            fontSize = 12.sp,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f),
+                            onClick = { RecordingForegroundService.togglePause(context) }
+                        )
+
+                        AimMatrixButton(
+                            text = "Stop & Save",
+                            icon = Icons.Outlined.Stop,
+                            iconSize = 16.dp,
+                            containerColor = tokens.statusError,
+                            contentColor = Color.White,
+                            fontSize = 12.sp,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f),
+                            onClick = { RecordingForegroundService.stopRecording(context) }
+                        )
+                    }
+
+                    if (appConfig.shakeToMarkEnabled) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        AimMonospacePill(
+                            text = "SHAKE-TO-MARK ARMED (${appConfig.resolvedShakeSensitivity().label.uppercase(Locale.US)})",
+                            accentColor = tokens.accentSecondary,
+                            leadingDot = true,
+                            pulsing = telemetry.status == CaptureStatus.RECORDING
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "LIVE BOOKMARK STAMPS",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 10.sp,
+                        color = tokens.accent
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        quickMarkPresets.forEach { preset ->
+                            AimMatrixChip(
+                                label = "+ $preset",
+                                selected = false,
+                                shape = RoundedCornerShape(999.dp),
+                                accentColor = tokens.accentSecondary,
+                                onClick = {
+                                    RecordingForegroundService.addBookmark(context, preset, triggerHaptic = true)
+                                }
                             )
                         }
                     }
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AimMatrixOutlinedButton(
-                        text = if (telemetry.status == CaptureStatus.PAUSED) "Resume" else "Pause",
-                        icon = if (telemetry.status == CaptureStatus.PAUSED) {
-                            Icons.Outlined.PlayArrow
-                        } else {
-                            Icons.Outlined.Pause
-                        },
-                        fontSize = 12.sp,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f),
-                        onClick = { RecordingForegroundService.togglePause(context) }
-                    )
 
-                    AimMatrixButton(
-                        text = "Stop & Save",
-                        icon = Icons.Outlined.Stop,
-                        iconSize = 16.dp,
-                        containerColor = tokens.statusError,
-                        contentColor = Color.White,
-                        fontSize = 12.sp,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f),
-                        onClick = { RecordingForegroundService.stopRecording(context) }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "LIVE BOOKMARK STAMPS",
-                    fontFamily = JetBrainsMonoFamily,
-                    fontSize = 10.sp,
-                    color = tokens.accent
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    quickMarkPresets.forEach { preset ->
-                        AimMatrixChip(
-                            label = "+ $preset",
-                            selected = false,
-                            shape = RoundedCornerShape(999.dp),
-                            accentColor = tokens.accentSecondary,
-                            onClick = {
-                                RecordingForegroundService.addBookmark(context, preset)
-                            }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = customMarkLabel,
+                            onValueChange = { customMarkLabel = it },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            label = { Text("Custom Bookmark Label") }
                         )
+                        OutlinedButton(
+                            onClick = {
+                                pulseGlobal()
+                                RecordingForegroundService.addBookmark(
+                                    context = context,
+                                    label = customMarkLabel.trim().ifEmpty { null },
+                                    triggerHaptic = true
+                                )
+                                customMarkLabel = ""
+                            },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Outlined.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = customMarkLabel,
-                        onValueChange = { customMarkLabel = it },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        label = { Text("Custom Bookmark Label") }
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            pulseGlobal()
-                            RecordingForegroundService.addBookmark(context, customMarkLabel.trim().ifEmpty { null })
-                            customMarkLabel = ""
-                        },
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Outlined.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                    }
-                }
-
-                if (telemetry.bookmarks.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        telemetry.bookmarks.forEach { mark ->
-                            AimMonospacePill(
-                                text = "${formatStudioDuration(mark.offsetMs)} · ${mark.label}",
-                                accentColor = tokens.accent
-                            )
+                    if (telemetry.bookmarks.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            telemetry.bookmarks.forEach { mark ->
+                                AimMonospacePill(
+                                    text = "${formatStudioDuration(mark.offsetMs)} · ${mark.label}",
+                                    accentColor = tokens.accent
+                                )
+                            }
                         }
                     }
                 }
@@ -264,10 +384,10 @@ fun VoiceMemoStudioScreen(
         }
 
         AimGlassCard {
-            AimSectionLabel(text = "Quick Settings Tile")
+            AimSectionLabel(text = "Instant Capture Triggers")
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Swipe down your Samsung Quick Settings panel → tap Edit → drag the 'A.I.M. Memo' tile to your top bar for 1-tap field memos from any screen.",
+                text = "• Home Screen Widgets: Long-press launcher → Widgets → A.I.M. Recorder for 1×1 instant mic toggle or 4×1 live Memo / +Mark / Pre-Roll bar.\n• Quick Settings Tile: Swipe down shade → Edit → add 'A.I.M. Memo'.\n• Shake-to-Mark: Shake handset mid-call or mid-memo for a haptic bookmark without looking at the screen.",
                 fontFamily = InterFontFamily,
                 fontSize = 12.sp,
                 color = tokens.textSecondary,

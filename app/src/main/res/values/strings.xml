@@ -4,4 +4,8 @@
     <string name="qs_tile_label">A.I.M. Memo</string>
     <string name="accessibility_service_label">A.I.M. Call Audio Listener</string>
     <string name="accessibility_service_description">Enables concurrent microphone audio capture during active phone and VoIP calls. Uses minimal window-state detection only and never reads screen text or passwords.</string>
+    <string name="widget_compact_label">A.I.M. Memo (1×1)</string>
+    <string name="widget_compact_description">1-tap background Field Voice Memo start/stop toggle synced to your active A.I.M. theme.</string>
+    <string name="widget_bar_label">A.I.M. Studio Bar (4×1)</string>
+    <string name="widget_bar_description">Live recording status bar with 1-tap Memo, +Mark bookmark, and Pre-Roll Audio Dashcam controls.</string>
 </resources>

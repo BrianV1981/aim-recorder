@@ -39,9 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aim.recorder.calibration.AudioSourceCandidate
 import com.aim.recorder.capture.RuleFilterMode
+import com.aim.recorder.capture.ShakeSensitivity
+import com.aim.recorder.dsp.PreRollRingBuffer
 import com.aim.recorder.storage.AudioCodecProfile
 import com.aim.recorder.storage.RecorderAppConfig
 import com.aim.recorder.storage.SidecarStorageContract
+import java.util.Locale
 import com.aim.recorder.ui.components.AimCoffeeSupportCard
 import com.aim.recorder.ui.components.AimGlassCard
 import com.aim.recorder.ui.components.AimInfoBubble
@@ -207,6 +210,82 @@ private fun CaptureSettingsTab(
                 )
             }
         }
+    }
+
+    AimGlassCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AimSectionLabel(text = "Instant Capture Triggers")
+            AimInfoBubble(
+                title = "Pre-Roll, Shake-to-Mark & Automation",
+                body = "Pre-Roll Audio Dashcam loops PCM-16 in RAM (zero flash wear) until you tap Save. Shake-to-Mark uses the 3-axis accelerometer during active capture with a 1.8s debounce cooldown and haptic pulse. The Public Automation Intent API lets Tasker, MacroDroid, Bluetooth buttons, and Android Auto trigger recordings hands-free."
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+
+        val preRollSec = appConfig.resolvedPreRollDurationSec()
+        val ramMb = PreRollRingBuffer.estimatedMegabytes(
+            AudioCodecProfile.AAC_M4A.defaultSampleRateHz,
+            preRollSec
+        )
+        Text(
+            text = "PRE-ROLL DASHCAM RAM BUFFER (${String.format(Locale.US, "%.1f", ramMb)} MB RAM · 0 DISK WEAR)",
+            fontFamily = JetBrainsMonoFamily,
+            fontSize = 10.sp,
+            color = tokens.accentSecondary
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PreRollRingBuffer.PRESET_SECONDS.forEach { sec ->
+                val selected = preRollSec == sec
+                AimMatrixChip(
+                    label = "${sec}s",
+                    selected = selected,
+                    accentColor = tokens.accentSecondary,
+                    onClick = { onConfigChanged(appConfig.copy(preRollDurationSec = sec)) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        SettingSwitchRow(
+            title = "Shake-to-Mark Bookmarks",
+            subtitle = "Deliberate shake mid-call or mid-memo drops a timestamped bookmark + haptic pulse",
+            checked = appConfig.shakeToMarkEnabled,
+            onCheckedChange = { onConfigChanged(appConfig.copy(shakeToMarkEnabled = it)) }
+        )
+
+        if (appConfig.shakeToMarkEnabled) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "SHAKE SENSITIVITY (1.8s DEBOUNCE)",
+                fontFamily = JetBrainsMonoFamily,
+                fontSize = 10.sp,
+                color = tokens.textMuted
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShakeSensitivity.entries.forEach { level ->
+                    val selected = appConfig.resolvedShakeSensitivity() == level
+                    AimMatrixChip(
+                        label = level.label,
+                        selected = selected,
+                        onClick = { onConfigChanged(appConfig.copy(shakeSensitivity = level.key)) }
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        SettingSwitchRow(
+            title = "Public Automation Intent API",
+            subtitle = "Accept Tasker, MacroDroid, Bluetooth-button & Android Auto broadcast triggers",
+            checked = appConfig.automationApiEnabled,
+            onCheckedChange = { onConfigChanged(appConfig.copy(automationApiEnabled = it)) }
+        )
     }
 
     AimGlassCard {
@@ -416,7 +495,7 @@ private fun GuideAndThemeTab(
     }
 
     AimCoffeeSupportCard(
-        appTitleAndVersion = "A.I.M. RECORDER · v0.3.4 · MIT",
+        appTitleAndVersion = "A.I.M. RECORDER · v0.4.0 · MIT",
         description = "Built in the open for sovereign personal infrastructure. Free forever with zero subscriptions — buy Brian a coffee to fuel the A.I.M. Ecosystem.",
         onOpenCoffee = { openUrl("https://buymeacoffee.com/brianv1981") },
         onOpenGithub = { openUrl("https://github.com/BrianV1981/aim-recorder") },
@@ -436,16 +515,16 @@ private fun GuideAndThemeTab(
             body = "Non-root Android 10-15 allows concurrent call recording via handset earpiece or speakerphone when Accessibility is active. Two-way Bluetooth headset recording is blocked by Android's SCO stack on non-root phones. Run the 10-second Calibration Wizard once to lock your phone's best AudioSource and AGC lift."
         )
         GuideBlock(
-            title = "3. Live Bookmarks & Inline Notes",
-            body = "Tap +Mark in the Studio tab or notification shade mid-call to drop timestamped bookmarks (e.g. Quote, Address). Tap any recording in Feed to scrub, jump straight to bookmark timestamps, or save inline notes directly into .props JSON."
+            title = "3. Pre-Roll Audio Dashcam & Shake-to-Mark",
+            body = "Arm the Pre-Roll Dashcam (30s/60s/180s) in Studio or via the 4×1 widget to continuously buffer PCM-16 in RAM with zero disk wear — tap Save Last Ns after a great idea or quote to retroactively encode and keep recording live. Shake your phone mid-call or mid-memo for an eyes-free haptic bookmark."
         )
         GuideBlock(
-            title = "4. Automatic A.I.M. Ecosystem Sync",
+            title = "4. Home Widgets & Automation Intents",
+            body = "Place the 1×1 instant mic toggle or 4×1 Studio Bar widget on your home screen (auto-synced to all 6 A.I.M. themes). Power users can trigger START_MEMO, STOP, ADD_BOOKMARK, ARM_PREROLL, and SAVE_PREROLL from Tasker, MacroDroid, Flic buttons, or Android Auto routines."
+        )
+        GuideBlock(
+            title = "5. Automatic A.I.M. Ecosystem Sync",
             body = "Recordings save atomically as 48 kbps AAC-LC (.m4a) + Schema v2 .props JSON in Documents/AIMRecorder/All. On finish, A.I.M. Recorder fires ACTION_RECORDING_FINALIZED straight to aim-mobile-backup v0.5.4+ for instant incremental sync into aim-calendar."
-        )
-        GuideBlock(
-            title = "5. Field Voice Memos & Quick Tile",
-            body = "Add the 'A.I.M. Memo' Quick Settings tile from Android's notification shade for 1-tap job-site estimates and car notes from any screen."
         )
     }
 }

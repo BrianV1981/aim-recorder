@@ -97,7 +97,8 @@ class AimCallListenerService : AccessibilityService() {
             VoipTransitionAction.None -> Unit
 
             is VoipTransitionAction.StartVoipRecording -> {
-                if (RecordingStateBus.state.value.status != CaptureStatus.IDLE) return
+                val currentStatus = RecordingStateBus.state.value.status
+                if (currentStatus != CaptureStatus.IDLE && currentStatus != CaptureStatus.PRE_ROLL_ARMED) return
                 val decision = RecordingRulesEngine(rulesConfig).evaluateCallStart(
                     CallSessionCandidate(
                         sourceType = RecordingSourceType.VOIP,
