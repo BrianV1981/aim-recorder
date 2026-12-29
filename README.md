@@ -2,7 +2,7 @@
 
 **Own your audio. Zero ads. Zero paywalls. Zero Google Play Services.**
 
-A.I.M. Recorder is an open-source (MIT), single-APK Android **Call, VoIP, Field Voice Memo & Wear OS Recorder** engineered from the ground up in 100% Kotlin + Jetpack Compose for **Whisper transcription, speaker diarization, cryptographic provenance, and sovereign personal infrastructure**.
+A.I.M. Recorder is an open-source (Apache-2.0), single-APK Android **Call, VoIP, Field Voice Memo & Wear OS Recorder** engineered from the ground up in 100% Kotlin + Jetpack Compose for **Whisper transcription, speaker diarization, cryptographic provenance, and sovereign personal infrastructure**.
 
 ---
 
@@ -10,7 +10,7 @@ A.I.M. Recorder is an open-source (MIT), single-APK Android **Call, VoIP, Field 
 
 Play Store call recorders are forced into broken 2-APK Helper workarounds, ad/tracker bloat (`AD_ID`), narrowband `8 kHz .amr` audio, and `$10–$240/yr` subscriptions for basic features like widgets, shake-to-mark, geotagging, silence skipping, biometric lock, and watch capture. **A.I.M. Recorder ships all of them free, open-source, and completely offline-first:**
 
-| Capability | A.I.M. Recorder `v1.0.0` (MIT) | Typical Paid Competitors |
+| Capability | A.I.M. Recorder `v1.0.0` (Apache-2.0) | Typical Paid Competitors |
 |---|---|---|
 | **Single-APK Call & VoIP Capture** | Native `AimCallListenerService` (`TYPE_WINDOW_STATE_CHANGED` only, `canRetrieveWindowContent=false`) | Split 2-APK Play Store Helper hack |
 | **Whisper-First Real-Time DSP** | Pure-Kotlin 80 Hz HPF + split `-18 LUFS` Call AGC / Studio Memo AGC + `tanh` limiter (`+12.8%–13.9%` more diarized words vs. 8 kHz `.amr`) | Raw narrowband 8 kHz `.amr` |
@@ -66,4 +66,4 @@ Recordings write atomically to `/storage/emulated/0/Documents/AIMRecorder/All/` 
 
 ## License
 
-MIT License — see [LICENSE](LICENSE).
+Apache License 2.0 — see [LICENSE](LICENSE).

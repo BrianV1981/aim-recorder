@@ -1,4 +1,4 @@
-A.I.M. Recorder is an open-source, MIT-licensed, zero-ad, zero-paywall, single-APK Android call, VoIP, and field voice memo recorder engineered for Whisper speech transcription, speaker diarization, and sovereign personal infrastructure.
+A.I.M. Recorder is an open-source, Apache-2.0-licensed, zero-ad, zero-paywall, single-APK Android call, VoIP, and field voice memo recorder engineered for Whisper speech transcription, speaker diarization, and sovereign personal infrastructure.
 
 Key Features:
 - Single-APK Native Call & VoIP Capture: No Play Store split-Helper APK hack, zero AD_ID, zero billing, zero Google Play Services. Minimal AccessibilityService uses TYPE_WINDOW_STATE_CHANGED only (never reads screen text or passwords).
