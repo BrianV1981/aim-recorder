@@ -1,9 +1,9 @@
 # A.I.M. Recorder (`aim-recorder`) — Engineering Handoff
 
-> **Updated:** 2026-12-28T19:00:00-05:00
+> **Updated:** 2026-12-28T19:24:00-05:00
 > **Updated by:** Antigravity (`f1fc5baf-f0f2-4a4b-a286-69c4b2c3230d`)
-> **Current Baseline:** **`v1.0.0`** (`ddd7dc7` on `BrianV1981/aim-recorder` `main`, tag `v1.0.0`, official GitHub Release live at `https://github.com/BrianV1981/aim-recorder/releases/tag/v1.0.0`, `66/66` pure-JVM tests green, `0` Kotlin warnings, `Android CI` Run `52412034782` & `Release APK & Checksums` Run `52412093208` both green, installed live on Brian's Galaxy S23 `RFCW21FWELN`)
-> **Priority Mission:** Execute **Issue #6 (`v1.1.0`: Feed Date Dividers, Explicit Delete & Non-Destructive Studio Audio Editor / Clip Splicer)** — **and perform a mandatory `/aim-handoff` upon completion**
+> **Current Baseline:** **`v1.1.0`** (`49dc238` on `BrianV1981/aim-recorder` `main`, `versionCode=13`, `71/71` pure-JVM tests green across `:wear-protocol` + `:app`, `0` Kotlin warnings across all 3 modules, `Android CI` Run `52415974970` green, installed live on Brian's Galaxy S23 `RFCW21FWELN`; latest tagged GitHub Release is `v1.0.0`)
+> **Priority Mission:** Maintain steady-state `v1.1.0` baseline, optionally publish tagged `v1.1.0` GitHub Release on Operator command, and execute Operator Brian's next prioritized feature or ecosystem directive (zero open GitHub issues) — **performing a mandatory `/aim-handoff` after every completed phase/issue**
 > **Operator:** Brian (`@BrianV1981`)
 
 ---
@@ -23,6 +23,7 @@
 | `f1fc5baf` / `v0.6.0` (`ed5b223`) | Closed **Issue #3** — shipped local `BiometricPrompt` App & Private Vault lock (`androidx.biometric:1.1.0` + pinned `fragment-ktx:1.8.6`, zero Play Services), pure-JVM `VaultFilterPolicy` (Feed hiding + external sync suppression), pure-JVM `ProvenanceChainLedger` (`prev_sha256` hash chain + in-app verifier), and pure-JVM `AesGcmEnvelope` (`AIMV1` PBKDF2 120k + AES-256-GCM) + standalone `SyncDestination` (`WebDavSyncDestination` + AWS SigV4 `S3CompatibleSyncDestination`); `63/63` tests, `0` warnings, CI green (`52373937644`), live genesis provenance seal `#1` verified on S23 (`RFCW21FWELN`) | ✅ RESOLVED |
 | `f1fc5baf` / `v0.7.0` (`9fece84`) | Closed **Issue #4** — shipped pure-JVM `:wear-protocol` (CRC-32 framed chunk transfer + remote commands), `:wear` Wear OS Companion (`com.aim.recorder.wear`, `minSdk=30`, Pure OLED Black & Emerald Matrix Compose UI, offline `AAC-LC 48k` wrist recorder, ProtoLayout Quick Tile, live phone-call remote), and phone-side FOSS Bluetooth RFCOMM `WearCompanionBridgeService` + `WearSidecarMerger` (zero Play Services in `:app` and `:wear`); `66/66` tests, `0` warnings, multi-module CI green (`52409366824`), Phone + Wear APKs staged | ✅ RESOLVED |
 | `f1fc5baf` / `v1.0.0` (`ddd7dc7`, tag `v1.0.0`) | Closed **Issue #5** — **Sovereign Public Launch** shipped & published live on GitHub Releases (`v1.0.0` with Phone + Wear APKs + `SHA256SUMS.txt`): reproducible env-driven release signing + F-Droid `dependenciesInfo` exclusion, `.github/workflows/release.yml`, Obtainium JSON configs (`distribution/`), F-Droid `fastlane/metadata/android/en-US/`, empirical `docs/BENCHMARKS.md`, flagship `README.md`; `66/66` tests, `0` warnings, `lintVitalRelease` clean, CI (`52412034782`) + Release (`52412093208`) both green, live on S23 (`RFCW21FWELN`), and opened **Issue #6 (`v1.1.0`)** | ✅ RESOLVED |
+| `f1fc5baf` / `v1.1.0` (`49dc238`) | Closed **Issue #6** — shipped pure-JVM `RecordingDateGrouper` (`TODAY / YESTERDAY / Date` Feed dividers + `group_feed_by_date` Settings toggle), confirmation-guarded manual `deleteRecordingExplicitly` (removes audio + `.props/*.json` + linked `.props/media` photos), and Non-Destructive Copy-on-Edit Studio Audio Editor & Clip Splicer (pure-JVM `AudioClipEditor` Trim/Cut/Splice with `15 ms` crossfade & exact `bookmarks[]` remapping + native zero-FFmpeg `MediaExtractor`/`MediaCodec` `AudioClipDecoder` + `StudioEditEngine` emitting `derived_from_sha256` + fresh provenance seal); `71/71` tests, `0` warnings, CI green (`52415974970`), live on S23 (`RFCW21FWELN`, `versionCode=13`) | ✅ RESOLVED |
 
 ---
 
@@ -44,45 +45,26 @@
 
 ---
 
-## 2. YOUR MISSION: EXECUTE S-CLASS ROADMAP ONE PHASE AT A TIME (WITH MANDATORY `/aim-handoff` AFTER EVERY PHASE)
+## 2. YOUR MISSION: POST-`v1.1.0` STEADY-STATE & NEXT OPERATOR DIRECTIVE
 
 > **⚠️ MANDATORY RELAY RULE (Operator Directive `2026-12-28`):**
-> **After finishing EACH phase / GitHub Issue (`#1 → v0.4.0`, `#2 → v0.5.0`, `#3 → v0.6.0`, `#4 → v0.7.0`, `#5 → v1.0.0`) — once tests pass, worktree is promoted to `main`, APK is verified on `dev-phone` (when connected), and the GitHub Issue is closed — you MUST immediately perform a full `/aim-handoff` (update `memory-wiki/` + `HANDOFF.md`, seal blackbox vault, commit & push directly to `origin/main`) before handing off to a fresh session for the next phase.** Do NOT chain multiple phases in one bloated context window without executing `/aim-handoff` at the end of each phase.
+> **After finishing EACH phase / GitHub Issue — once tests pass, worktree is promoted to `main`, APK is verified on `dev-phone` (when connected), and the GitHub Issue is closed — you MUST immediately perform a full `/aim-handoff` (update `memory-wiki/` + `HANDOFF.md`, seal blackbox vault, commit & push directly to `origin/main`) before handing off to a fresh session for the next phase.**
 
-### Execution Queue (1 phase per session → `/aim-handoff`)
-
-#### 1️⃣ Issue #6 (`v1.1.0`) — Feed Date Dividers, Explicit Delete & Non-Destructive Studio Audio Editor / Clip Splicer (NEXT UP)
-- **GitHub Issue:** https://github.com/BrianV1981/aim-recorder/issues/6
-- **Problem:** As multi-day call and field memo history grows, users need visual date separators in the Feed (toggleable in Settings), an explicit confirmation-guarded Delete action for unwanted test/pocket-dial recordings, and a Studio audio editor to trim, cut out middle dead sections, or splice/merge multiple clips without bloating the APK with FFmpeg or breaking the cryptographic provenance chain.
-- **Fix:** Inside `.\aim.ps1 fix 6`:
-  1. **Feed Date Dividers (`RecordingDateGrouper.kt` — pure JVM):** Group recordings by local calendar day (`TODAY · Mon, Dec 28`, `YESTERDAY · Sun, Dec 27`, `Sat, Dec 26 · N items`) with subtle Emerald Matrix hairline dividers + `group_feed_by_date` toggle in `Settings → Capture` (default `true`).
-  2. **Explicit User Recording Delete:** Manual Delete button in expanded Feed cards with confirmation `AlertDialog`, atomically deleting the audio file, `.props/<stem>.json`, and any linked `.props/media/*` evidence photos (strictly user-initiated — zero silent auto-deletes).
-  3. **Non-Destructive Copy-on-Edit Studio Audio Editor & Clip Splicer (`AudioClipEditor.kt` + `AudioClipDecoder.kt`):**
-     - Pure-JVM `AudioClipEditor` supporting **Trim** (`startMs..endMs`), **Cut-Out** (excise middle `cutStartMs..cutEndMs` with smooth crossfade), **Splice/Merge** (concatenate 2+ clips with smooth `15 ms` linear crossfade), and deterministic **`bookmarks[]` timestamp remapping** (dropping bookmarks inside excised regions and shifting downstream bookmarks accurately!).
-     - Android `AudioClipDecoder` using native `MediaExtractor` + `MediaCodec` (zero FFmpeg bloat!) decoding `.m4a` / `.ogg` / `.flac` to mono PCM-16 -> `AudioClipEditor` -> re-encode via existing `AacM4aEncoder` / `FlacEncoder`.
-     - **Provenance Preservation:** Always writes a **new derived recording** (`*_edit.m4a`) with a fresh `sha256`, new provenance seal, and `derived_from_sha256` field in `.props/*.json` — leaving the original sealed recording untouched!
-  4. Bump all 5 version locations to `v1.1.0` (`versionCode = 13`), verify 0 warnings & CI green across all 3 modules, promote, install on S23 (`RFCW21FWELN`), close Issue #6, and **execute `/aim-handoff`**.
-- **Key files:** `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\storage\`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\dsp\`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\codec\`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\ui\screens\RecordingsFeedScreen.kt`, `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\ui\screens\VoiceMemoStudioScreen.kt`
+### Candidate Next Actions (Await Operator Brian's Selection — 0 Open Issues)
+1. **Optional `v1.1.0` Public GitHub Release Tag:** Push annotated tag `v1.1.0` on `49dc238` (or current `main`) to trigger `.github/workflows/release.yml` and publish `v1.1.0` Phone + Wear APKs + `SHA256SUMS.txt` on GitHub Releases (fastlane changelog `13.txt` is already committed).
+2. **Real-World Galaxy S23 & Wear OS Field Polish:** Collect Operator feedback after live use of Feed Date Dividers, Manual Delete, Studio Trim/Cut/Splice, and Galaxy Watch companion sync; file and execute targeted issues (`.\aim.ps1 fix <id>`).
+3. **Ecosystem Expansion:** Coordinate `derived_from_sha256` / `.props/media` ingestion enhancements with `aim-mobile-backup` & `aim-calendar`, or begin `aim-recorder-ios` companion work per `memory-wiki/pages/apple_ios_and_ecosystem_strategy.md`.
 
 ---
 
-## 3. DETAILED ANALYSIS / BREAKDOWN (FOR NEXT PHASE: ISSUE #6 `v1.1.0`)
-1. **Pure-JVM `RecordingDateGrouper.kt`:**
-   - Resolves each `RecordedEntry`'s epoch timestamp from `metadata.talkerTimestampMs`, parsed `metadata.startedAtIso`, or `entry.lastModifiedMs`.
-   - Buckets into local calendar day keys (`yyyy-MM-dd` in `TimeZone.getDefault()` — injectable `TimeZone` + `nowEpochMs` for deterministic pure-JVM unit tests!) and produces ordered `FeedDateSection(dayKey, headerLabel, entries)` (`"TODAY · Mon, Dec 28"`, `"YESTERDAY · Sun, Dec 27"`, `"Sat, Dec 26"`).
-2. **Pure-JVM `AudioClipEditor.kt`:**
-   - Operates on `ShortArray` PCM-16 buffers at uniform `sampleRateHz`:
-     - `trim(samples, sampleRateHz, startMs, endMs): ShortArray`
-     - `cutRange(samples, sampleRateHz, cutStartMs, cutEndMs, crossfadeMs = 15): ShortArray`
-     - `spliceClips(clips: List<ShortArray>, sampleRateHz, crossfadeMs = 15): ShortArray`
-     - `remapBookmarksAfterTrim(bookmarks, startMs, endMs): List<RecordingBookmark>`
-     - `remapBookmarksAfterCut(bookmarks, cutStartMs, cutEndMs): List<RecordingBookmark>`
-     - `remapBookmarksAfterSplice(clipBookmarksAndDurations): List<RecordingBookmark>`
-   - Linear crossfade across join boundaries prevents audible click/pop artifacts at splice points!
-3. **Android Native `AudioClipDecoder.kt` (Zero FFmpeg Bloat):**
-   - Uses `MediaExtractor` + `MediaCodec` to decode any existing recording (`.m4a`, `.ogg`, `.flac`) to mono PCM-16 (downmixing stereo to mono and linearly resampling to `32 kHz` if input clip sample rates differ when splicing two different recordings together!).
-4. **Copy-on-Edit Provenance Safety (`derived_from_sha256`):**
-   - Add optional `@SerialName("derived_from_sha256") val derivedFromSha256: String? = null` to `SidecarMetadataV2` (100% backwards-compatible with `v2.0` / `v2.1`), leaving original recordings sealed and untouched.
+## 3. DETAILED ANALYSIS / BREAKDOWN (CURRENT `v1.1.0` ARCHITECTURE SNAPSHOT)
+1. **All 6 Codified Roadmap Issues Closed (`#1 → #6`):**
+   - **Capture & DSP (`:app`):** `AimCallListenerService`, `TelephonyCallMonitor`, `VoipCallDetector`, `RecordingForegroundService`, split `-18 LUFS` Call/VoIP vs Field Memo `AudioDspPipeline`, `PreRollRingBuffer` (`30s/60s/180s`), `ShakeToMarkDetector`, `SilenceSkipVadProcessor`, `AudioInputRouter`, `AacM4aEncoder` (default `48 kbps / 32 kHz`), `OpusOggEncoder`, pure-JVM `FlacEncoder`.
+   - **Studio Non-Destructive Editor (`v1.1.0`):** `AudioClipDecoder` (native `MediaExtractor` + `MediaCodec`, zero FFmpeg), pure-JVM `AudioClipEditor` (Trim / Cut Middle / Multi-Clip Splice with `15 ms` linear crossfade + linear resampling + deterministic `bookmarks[]` offset remapping), and `StudioEditEngine` writing derived recordings with `derived_from_sha256` and fresh provenance seals while preserving sealed originals.
+   - **Feed, Vault & Provenance:** `RecordingDateGrouper` (`TODAY / YESTERDAY / Date`, toggleable via `group_feed_by_date`), confirmation-guarded `deleteRecordingExplicitly`, `BiometricPrompt` App & Private Vault lock (`fragment-ktx:1.8.6` pinned), `ProvenanceChainLedger` (`prev_sha256`), `AesGcmEnvelope` (`AIMV1`), and WebDAV / AWS SigV4 S3 `SyncDestination`.
+   - **Wear OS Companion (`:wear-protocol` + `:wear`):** Zero-Play-Services Bluetooth RFCOMM companion (`com.aim.recorder.wear`, `minSdk=30`) with offline wrist `AAC-LC 48k` recorder, ProtoLayout Quick Tile, and live call remote.
+2. **Version Bump Checklist (5 Locations on Every Future Release):**
+   - `app/build.gradle.kts` (`versionCode` + `versionName`), `wear/build.gradle.kts` (`versionCode` + `versionName`), `MainActivity.kt` top pill, `SettingsScreen.kt` Coffee card, and `SidecarMetadataV2.RECORDER_VERSION` in `SidecarMetadataModels.kt` (+ `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`).
 
 ---
 
@@ -101,7 +83,7 @@
 > 4. **KEEP `androidx.fragment:fragment-ktx:1.8.6` PINNED:** Required so `androidx.biometric:biometric:1.1.0` (Issue #3) never crashes Compose `rememberLauncherForActivityResult` with 32-bit `requestCode` errors.
 > 5. **NO-WRAP BUTTONS & SINGLE-LINE PILLS:** Always use `AimMatrixButton` / `AimMatrixOutlinedButton` (`softWrap = false`) and give sibling `Row` text `Modifier.weight(1f)` + `maxLines = 1, overflow = TextOverflow.Ellipsis`.
 > 6. **A-MAIL CLI QUOTING ON WINDOWS:** Always pass `--body-file <path>` to `aim-mail send` / `aim-mail reply` when body text contains quotes; omit `--wake` when messaging Windows `agy-desktop-sidecar` peers, and run `wsl bash -lc "amail pulse --agent <target> --json"` when waking WSL2 `tmux` peers (`aim-calendar`, `aim-joshua`).
-> 7. **BUMP ALL 4 VERSION STRINGS ON EVERY RELEASE:** Remember to update `app/build.gradle.kts` (`versionCode` + `versionName`), `MainActivity.kt` top pill, `SettingsScreen.kt` Coffee card, AND `SidecarMetadataV2.RECORDER_VERSION` in `SidecarMetadataModels.kt`!
+> 7. **BUMP ALL 5 VERSION LOCATIONS ON EVERY RELEASE:** Remember to update `app/build.gradle.kts` (`versionCode` + `versionName`), `wear/build.gradle.kts` (`versionCode` + `versionName`), `MainActivity.kt` top pill, `SettingsScreen.kt` Coffee card, AND `SidecarMetadataV2.RECORDER_VERSION` in `SidecarMetadataModels.kt` (+ `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`)!
 > 8. **ADB SHELL BROADCAST QUOTING IN POWERSHELL:** Wrap the entire `am broadcast ...` command inside a single quoted string (`& $adb -s $target shell "am broadcast ..."`) so PowerShell does not split multi-word `--es` extras into bogus package tokens.
 
 ---
@@ -111,15 +93,15 @@
 - **Constitution & Launcher:** `C:\Users\kingb\aim-recorder\AGENTS.md`, `C:\Users\kingb\aim-recorder\aim.ps1`
 - **Memory Wiki:** `C:\Users\kingb\aim-recorder\memory-wiki\index.md`, `C:\Users\kingb\aim-recorder\memory-wiki\log.md`, `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md`
 - **User Guide & CI:** `C:\Users\kingb\aim-recorder\docs\USER_GUIDE.md`, `C:\Users\kingb\aim-recorder\.github\workflows\ci.yml`
-- **Latest Staged APKs:** `C:\Users\kingb\aim-recorder\app\build\outputs\apk\debug\aim-recorder-v1.0.0-debug.apk` & `C:\Users\kingb\aim-recorder\wear\build\outputs\apk\debug\aim-recorder-wear-v1.0.0-debug.apk`
+- **Latest Staged APKs:** `C:\Users\kingb\aim-recorder\app\build\outputs\apk\debug\aim-recorder-v1.1.0-debug.apk` & `C:\Users\kingb\aim-recorder\wear\build\outputs\apk\debug\aim-recorder-wear-v1.1.0-debug.apk`
 - **Core Sources:** `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\` (`dsp/`, `capture/`, `codec/`, `storage/`, `calibration/`, `ui/`)
 - **Sibling Repos:** `C:\Users\kingb\aim-mobile-backup` (`v0.5.8` @ `6632236`), `aim-calendar` (WSL2 `~/aim-calendar`, `ecc019d`, `:8765/:8766`)
 
 ---
 
 ## 7. THE FULL PICTURE / WHAT COMES AFTER
-- Once Issues **#1 (`v0.4.0`) → #5 (`v1.0.0`)** ship, `aim-recorder` will unify every paywalled feature across Cube ACR, Talker ACR Plus, Easy Voice Recorder Pro, Hi-Q MP3, Voice Record Pro, Flashback/Life Recorder, and Wave AI Wear OS into a single MIT-licensed APK backed by infinite local Whisper `large-v3` + Pyannote diarization (`aim-calendar`) and instant delta backup (`aim-mobile-backup`).
-- Post-`v1.0.0` expansion path: optional iOS companion (`aim-recorder-ios` field memo + iOS 18.1 call export) documented in `memory-wiki/pages/apple_ios_and_ecosystem_strategy.md`.
+- All 6 codified roadmap issues (**#1 `v0.4.0` → #5 `v1.0.0` + #6 `v1.1.0`**) are shipped, CI-verified, and live on Brian's Galaxy S23. `aim-recorder` now unifies every paywalled recorder feature plus non-destructive copy-on-edit trimming/splicing and daily feed grouping inside a single MIT-licensed, zero-Play-Services APK backed by infinite local Whisper `large-v3` + Pyannote diarization (`aim-calendar`) and instant delta backup (`aim-mobile-backup`).
+- Post-`v1.1.0` expansion paths: tag `v1.1.0` GitHub Release when ready, gather field feedback on Studio editing & Wear OS sync, or begin optional iOS companion (`aim-recorder-ios` field memo + iOS 18.1 call export) documented in `memory-wiki/pages/apple_ios_and_ecosystem_strategy.md`.
 
 ---
 
@@ -133,5 +115,5 @@
 
 ## 9. IMMEDIATE NEXT STEPS
 1. Run `.\aim.ps1 doctor`, `git status -sb`, `gh issue list --repo BrianV1981/aim-recorder --state open`, and `aim-mail check aim-recorder --json`.
-2. Read `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md` and `gh issue view 6 --repo BrianV1981/aim-recorder`.
-3. Confirm with Operator Brian whether to immediately spawn `.\aim.ps1 fix 6` to build **Issue #6 (`v1.1.0` — Feed Date Dividers Toggle, Explicit Recording Delete with Confirmation & Non-Destructive Copy-on-Edit Studio Audio Editor / Clip Splicer)**, and remember to run **`/aim-handoff`** immediately after completing and promoting `v1.1.0`!
+2. Confirm with Operator Brian whether to publish the tagged **`v1.1.0` GitHub Release** (triggering `.github/workflows/release.yml` for Phone + Wear APKs & `SHA256SUMS.txt`), review live S23 field feedback, or open the next GitHub Issue.
+3. For any new feature/fix, always spawn an isolated worktree (`.\aim.ps1 fix <issue_id>`) and execute `/aim-handoff` immediately after promoting and closing the issue.
