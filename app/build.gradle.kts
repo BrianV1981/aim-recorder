@@ -12,8 +12,8 @@ android {
         applicationId = "com.aim.recorder"
         minSdk = 24
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.0.0"
+        versionCode = 13
+        versionName = "1.1.0"
     }
 
     // Reproducible F-Droid compliance: exclude Google Play encrypted dependency block.

@@ -108,8 +108,11 @@ Enable or disable in `Settings → Capture → Public Automation Intent API` (de
 
 ---
 
-## 8. Reviewing Feed, Bookmarks & Inline Notes
+## 8. Reviewing Feed, Date Dividers, Manual Delete & Non-Destructive Studio Editor (`v1.1.0`)
 
+- **Date Dividers (`Settings → Capture → Group Feed by Date`):** Groups your Feed chronologically by local day (`TODAY`, `YESTERDAY`, calendar date) so multi-day call and job-site histories are immediately scannable.
+- **Explicit Manual Delete:** Expand any recording in Feed and tap **Delete** (confirmation-guarded) to remove the audio file, `.props/<stem>.json`, and attached `.props/media/*` photos. A.I.M. Recorder still never auto-deletes recordings silently.
+- **Non-Destructive Clip Editor & Splicer (Studio Tab or `Edit` from Feed):** Trim start/end, cut out middle dead air, or splice 2+ recordings together with smooth crossfades and automatic bookmark timestamp remapping — powered natively by Android `MediaExtractor` + `MediaCodec` (zero FFmpeg bloat). Every edit writes a **new derived recording** (`derived_from_sha256`) with a fresh provenance seal, leaving your original sealed recordings untouched.
 - **Reviewing in the Feed Tab:** Search by caller, filename, note text, or bookmark label; tap any recording to scrub playback, jump directly to bookmark markers, inspect geotags & evidence photo thumbnails, toggle Private Vault protection, nudge/rename/delete bookmarks inline, or save inline notes directly into `.props/<stem>.json`.
 
 ---

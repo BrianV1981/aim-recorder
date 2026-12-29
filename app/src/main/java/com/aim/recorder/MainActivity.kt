@@ -170,6 +170,7 @@ private fun AimRecorderAppShell(
     val telemetry by RecordingStateBus.state.collectAsStateWithLifecycle()
 
     var currentTab by remember { mutableStateOf(RecorderTab.FEED) }
+    var studioEditTargetPath by remember { mutableStateOf<String?>(null) }
     var refreshTick by remember { mutableIntStateOf(0) }
     var globalScrambleTick by remember { mutableIntStateOf(0) }
     var tabPressTick by remember { mutableIntStateOf(0) }
@@ -351,7 +352,7 @@ private fun AimRecorderAppShell(
                         }
                         AimMonospacePill(
                             text = when (telemetry.status) {
-                                CaptureStatus.IDLE -> "v1.0.0"
+                                CaptureStatus.IDLE -> "v1.1.0"
                                 CaptureStatus.PRE_ROLL_ARMED -> "PRE-ROLL"
                                 CaptureStatus.RECORDING, CaptureStatus.PAUSED -> telemetry.status.name
                             },
@@ -423,6 +424,7 @@ private fun AimRecorderAppShell(
                         RecorderTab.FEED -> RecordingsFeedScreen(
                             storagePath = readiness.storagePathLabel,
                             recordings = recordings,
+                            groupByDate = appConfig.groupFeedByDate,
                             vaultUnlocked = vaultUnlocked,
                             onRequestUnlockVault = {
                                 requestBiometricUnlock(
@@ -432,12 +434,21 @@ private fun AimRecorderAppShell(
                                 )
                             },
                             onLockVault = { vaultUnlocked = false },
+                            onEditInStudio = { entry ->
+                                studioEditTargetPath = entry.audioFile.absolutePath
+                                currentTab = RecorderTab.STUDIO
+                            },
                             onRefresh = { refreshTick++ }
                         )
 
                         RecorderTab.STUDIO -> VoiceMemoStudioScreen(
                             telemetry = telemetry,
                             appConfig = appConfig,
+                            storagePath = readiness.storagePathLabel,
+                            recordings = recordings,
+                            initialEditPath = studioEditTargetPath,
+                            onClearInitialEditPath = { studioEditTargetPath = null },
+                            onRecordingListChanged = { refreshTick++ },
                             hasMicPermission = readiness.hasMicPermission,
                             onRequestMicPermission = {
                                 runtimePermissionsLauncher.launch(requiredRuntimePermissions)

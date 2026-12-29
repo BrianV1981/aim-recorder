@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -72,6 +73,7 @@ import com.aim.recorder.security.VaultFilterPolicy
 import com.aim.recorder.storage.BookmarkPhotoHelper
 import com.aim.recorder.storage.RecordedEntry
 import com.aim.recorder.storage.RecordingBookmark
+import com.aim.recorder.storage.RecordingDateGrouper
 import com.aim.recorder.storage.RecordingStorageManager
 import com.aim.recorder.storage.SidecarStorageContract
 import com.aim.recorder.ui.components.AimGlassCard
@@ -92,9 +94,11 @@ import java.util.Locale
 fun RecordingsFeedScreen(
     storagePath: String,
     recordings: List<RecordedEntry>,
+    groupByDate: Boolean = true,
     vaultUnlocked: Boolean = false,
     onRequestUnlockVault: () -> Unit = {},
     onLockVault: () -> Unit = {},
+    onEditInStudio: (RecordedEntry) -> Unit = {},
     onRefresh: () -> Unit
 ) {
     val tokens = LocalAimTokens.current
@@ -206,6 +210,59 @@ fun RecordingsFeedScreen(
     var pendingPhotoTargetOffsetMs by remember { mutableLongStateOf(0L) }
     var pendingPhotoCaptureFile by remember { mutableStateOf<File?>(null) }
     var previewPhotoFile by remember { mutableStateOf<Pair<String, File>?>(null) }
+    var confirmDeleteEntry by remember { mutableStateOf<RecordedEntry?>(null) }
+
+    confirmDeleteEntry?.let { targetEntry ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteEntry = null },
+            containerColor = tokens.card,
+            titleContentColor = tokens.textPrimary,
+            textContentColor = tokens.textSecondary,
+            title = {
+                Text(
+                    text = "Delete Recording Permanently?",
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Text(
+                    text = "This permanently removes ${targetEntry.audioFile.name}, its .props JSON sidecar, and any attached bookmark photos. Original backups already synced to aim-mobile-backup are not affected.",
+                    fontFamily = InterFontFamily,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp
+                )
+            },
+            dismissButton = {
+                AimMatrixOutlinedButton(
+                    text = "Cancel",
+                    onClick = { confirmDeleteEntry = null }
+                )
+            },
+            confirmButton = {
+                AimMatrixButton(
+                    text = "Delete",
+                    icon = Icons.Outlined.Delete,
+                    iconSize = 15.dp,
+                    containerColor = tokens.statusError,
+                    contentColor = Color.White,
+                    shape = RoundedCornerShape(9.dp),
+                    onClick = {
+                        if (playingPath == targetEntry.audioFile.absolutePath) {
+                            stopPlayback()
+                        }
+                        if (expandedPath == targetEntry.audioFile.absolutePath) {
+                            expandedPath = null
+                        }
+                        storageManager.deleteRecordingExplicitly(targetEntry)
+                        confirmDeleteEntry = null
+                        onRefresh()
+                    }
+                )
+            }
+        )
+    }
 
     val takeFeedPhotoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
@@ -576,7 +633,7 @@ fun RecordingsFeedScreen(
             }
         }
 
-        items(filtered, key = { it.audioFile.absolutePath }) { entry ->
+        val renderEntryCard: @Composable (RecordedEntry) -> Unit = { entry ->
             val path = entry.audioFile.absolutePath
             val isExpanded = expandedPath == path
             val isThisLoaded = playingPath == path
@@ -618,8 +675,9 @@ fun RecordingsFeedScreen(
                         val marks = meta?.bookmarks?.size ?: 0
                         val vaultTag = if (meta?.vaultLocked == true) " · VAULT" else ""
                         val sealTag = meta?.provenance?.let { " · #${it.chainSeq}" }.orEmpty()
+                        val editTag = if (!meta?.derivedFromSha256.isNullOrBlank()) " · EDIT" else ""
                         Text(
-                            text = "${meta?.sourceType?.uppercase(Locale.US) ?: "AUDIO"} · $dur · ${kb} KB · $marks marks$sealTag$vaultTag",
+                            text = "${meta?.sourceType?.uppercase(Locale.US) ?: "AUDIO"} · $dur · ${kb} KB · $marks marks$sealTag$editTag$vaultTag",
                             fontFamily = JetBrainsMonoFamily,
                             fontSize = 10.sp,
                             color = if (meta?.vaultLocked == true) tokens.statusWarning else tokens.textMuted
@@ -673,68 +731,91 @@ fun RecordingsFeedScreen(
                             fontSize = 11.sp,
                             color = tokens.textSecondary
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (meta != null) {
-                                AimMatrixOutlinedButton(
-                                    text = "+Mark",
-                                    icon = Icons.Outlined.BookmarkAdd,
-                                    iconSize = 14.dp,
-                                    fontSize = 11.sp,
-                                    shape = RoundedCornerShape(8.dp),
-                                    onClick = {
-                                        val offset = if (isThisLoaded) currentPosMs.toLong() else 0L
-                                        val nextIndex = meta.bookmarks.size + 1
-                                        val updatedMarks = meta.bookmarks + RecordingBookmark(
-                                            offsetMs = offset,
-                                            label = "Mark #$nextIndex",
-                                            createdAtIso = SidecarStorageContract.formatUtcIsoTimestamp(System.currentTimeMillis())
-                                        )
-                                        storageManager.updateSidecarNotesAndBookmarks(entry, notesDraft, updatedMarks)
-                                        onRefresh()
-                                    }
-                                )
-                                AimMatrixOutlinedButton(
-                                    text = "+Photo",
-                                    icon = Icons.Outlined.PhotoCamera,
-                                    iconSize = 14.dp,
-                                    textColor = tokens.accentSecondary,
-                                    fontSize = 11.sp,
-                                    shape = RoundedCornerShape(8.dp),
-                                    onClick = {
-                                        runCatching {
-                                            val pending = BookmarkPhotoHelper.createPendingCapture(context)
-                                            pendingPhotoTargetEntry = entry
-                                            pendingPhotoTargetIndex = -1
-                                            pendingPhotoTargetOffsetMs = if (isThisLoaded) currentPosMs.toLong() else 0L
-                                            pendingPhotoCaptureFile = pending.file
-                                            takeFeedPhotoLauncher.launch(pending.contentUri)
-                                        }
-                                    }
-                                )
-                                AimMatrixOutlinedButton(
-                                    text = if (meta.vaultLocked) "Unvault" else "Vault",
-                                    icon = if (meta.vaultLocked) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
-                                    iconSize = 14.dp,
-                                    textColor = if (meta.vaultLocked) tokens.statusWarning else tokens.textSecondary,
-                                    fontSize = 11.sp,
-                                    shape = RoundedCornerShape(8.dp),
-                                    onClick = {
-                                        storageManager.setVaultLocked(entry, !meta.vaultLocked)
-                                        onRefresh()
-                                    }
-                                )
-                            }
-                            if (isThisLoaded) {
-                                AimMatrixOutlinedButton(
-                                    text = "Stop",
-                                    icon = Icons.Outlined.Stop,
-                                    iconSize = 14.dp,
-                                    fontSize = 11.sp,
-                                    shape = RoundedCornerShape(8.dp),
-                                    onClick = stopPlayback
-                                )
-                            }
+                        if (isThisLoaded) {
+                            AimMatrixOutlinedButton(
+                                text = "Stop",
+                                icon = Icons.Outlined.Stop,
+                                iconSize = 14.dp,
+                                fontSize = 11.sp,
+                                shape = RoundedCornerShape(8.dp),
+                                onClick = stopPlayback
+                            )
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (meta != null) {
+                            AimMatrixOutlinedButton(
+                                text = "+Mark",
+                                icon = Icons.Outlined.BookmarkAdd,
+                                iconSize = 14.dp,
+                                fontSize = 11.sp,
+                                shape = RoundedCornerShape(8.dp),
+                                onClick = {
+                                    val offset = if (isThisLoaded) currentPosMs.toLong() else 0L
+                                    val nextIndex = meta.bookmarks.size + 1
+                                    val updatedMarks = meta.bookmarks + RecordingBookmark(
+                                        offsetMs = offset,
+                                        label = "Mark #$nextIndex",
+                                        createdAtIso = SidecarStorageContract.formatUtcIsoTimestamp(System.currentTimeMillis())
+                                    )
+                                    storageManager.updateSidecarNotesAndBookmarks(entry, notesDraft, updatedMarks)
+                                    onRefresh()
+                                }
+                            )
+                            AimMatrixOutlinedButton(
+                                text = "+Photo",
+                                icon = Icons.Outlined.PhotoCamera,
+                                iconSize = 14.dp,
+                                textColor = tokens.accentSecondary,
+                                fontSize = 11.sp,
+                                shape = RoundedCornerShape(8.dp),
+                                onClick = {
+                                    runCatching {
+                                        val pending = BookmarkPhotoHelper.createPendingCapture(context)
+                                        pendingPhotoTargetEntry = entry
+                                        pendingPhotoTargetIndex = -1
+                                        pendingPhotoTargetOffsetMs = if (isThisLoaded) currentPosMs.toLong() else 0L
+                                        pendingPhotoCaptureFile = pending.file
+                                        takeFeedPhotoLauncher.launch(pending.contentUri)
+                                    }
+                                }
+                            )
+                            AimMatrixOutlinedButton(
+                                text = "Edit",
+                                icon = Icons.Outlined.ContentCut,
+                                iconSize = 14.dp,
+                                textColor = tokens.accent,
+                                fontSize = 11.sp,
+                                shape = RoundedCornerShape(8.dp),
+                                onClick = { onEditInStudio(entry) }
+                            )
+                            AimMatrixOutlinedButton(
+                                text = if (meta.vaultLocked) "Unvault" else "Vault",
+                                icon = if (meta.vaultLocked) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
+                                iconSize = 14.dp,
+                                textColor = if (meta.vaultLocked) tokens.statusWarning else tokens.textSecondary,
+                                fontSize = 11.sp,
+                                shape = RoundedCornerShape(8.dp),
+                                onClick = {
+                                    storageManager.setVaultLocked(entry, !meta.vaultLocked)
+                                    onRefresh()
+                                }
+                            )
+                        }
+                        AimMatrixOutlinedButton(
+                            text = "Delete",
+                            icon = Icons.Outlined.Delete,
+                            iconSize = 14.dp,
+                            textColor = tokens.statusError,
+                            fontSize = 11.sp,
+                            shape = RoundedCornerShape(8.dp),
+                            onClick = { confirmDeleteEntry = entry }
+                        )
                     }
 
                     meta?.location?.let { loc ->
@@ -926,6 +1007,49 @@ fun RecordingsFeedScreen(
                         }
                     }
                 }
+            }
+        }
+
+        if (groupByDate && filtered.isNotEmpty()) {
+            val sections = RecordingDateGrouper.groupByLocalDay(filtered)
+            sections.forEach { section ->
+                item(key = "date_hdr_${section.dayKey}") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = section.headerLabel.uppercase(Locale.US),
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.8.sp,
+                            color = tokens.accent
+                        )
+                        Spacer(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(1.dp)
+                                .background(tokens.borderStrong)
+                        )
+                        Text(
+                            text = "${section.entries.size}",
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 10.sp,
+                            color = tokens.textMuted
+                        )
+                    }
+                }
+                items(section.entries, key = { it.audioFile.absolutePath }) { entry ->
+                    renderEntryCard(entry)
+                }
+            }
+        } else {
+            items(filtered, key = { it.audioFile.absolutePath }) { entry ->
+                renderEntryCard(entry)
             }
         }
 

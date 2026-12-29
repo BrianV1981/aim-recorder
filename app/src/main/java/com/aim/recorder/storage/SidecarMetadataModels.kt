@@ -137,6 +137,7 @@ data class SidecarMetadataV2(
     @SerialName("location") val location: RecordingLocation? = null,
     @SerialName("vault_locked") val vaultLocked: Boolean = false,
     @SerialName("provenance") val provenance: ProvenanceSeal? = null,
+    @SerialName("derived_from_sha256") val derivedFromSha256: String? = null,
     @SerialName("bookmarks") val bookmarks: List<RecordingBookmark> = emptyList(),
     @SerialName("notes") val notes: String = "",
     // Optional TalkerACR-compatible aliases for zero-friction cross-parser interoperability
@@ -173,7 +174,7 @@ data class SidecarMetadataV2(
         const val SCHEMA_VERSION_V2 = "2.0"
         const val SCHEMA_VERSION_V2_1 = "2.1"
         const val RECORDER_ID = "aim-recorder"
-        const val RECORDER_VERSION = "1.0.0"
+        const val RECORDER_VERSION = "1.1.0"
         private val SHA256_HEX_REGEX = Regex("^[0-9a-f]{64}$")
     }
 }

@@ -1,0 +1,4 @@
+v1.1.0 — Feed Date Dividers, Explicit Delete & Non-Destructive Studio Clip Editor
+- Feed Date Dividers: Recordings Feed now groups history by local calendar day (TODAY, YESTERDAY, calendar date) with an opt-in toggle in Settings -> Capture -> Group Feed by Date.
+- Explicit Manual Delete: Confirmation-guarded Delete action on expanded Feed cards removing audio, .props JSON, and linked bookmark photos (zero silent auto-deletes preserved).
+- Non-Destructive Studio Clip Editor & Splicer: Trim edges, cut middle sections, or splice 2+ clips together with smooth crossfades and automatic bookmark timestamp remapping using native Android MediaCodec (zero FFmpeg bloat). Every edit saves a new derived file with derived_from_sha256 lineage so original sealed recordings stay untouched.

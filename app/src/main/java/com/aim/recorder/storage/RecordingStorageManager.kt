@@ -27,6 +27,7 @@ data class RecordingFinalizationRequest(
     val location: RecordingLocation? = null,
     val vaultLocked: Boolean = false,
     val enableProvenanceChain: Boolean = false,
+    val derivedFromSha256: String? = null,
     val bookmarks: List<RecordingBookmark> = emptyList(),
     val notes: String = ""
 )
@@ -170,6 +171,7 @@ class RecordingStorageManager(
         val usesV21 = request.location != null ||
             request.vaultLocked ||
             provenanceSeal != null ||
+            !request.derivedFromSha256.isNullOrBlank() ||
             resolvedBookmarks.any { !it.attachment.isNullOrBlank() }
         val metadata = SidecarMetadataV2(
             schemaVersion = if (usesV21) SidecarMetadataV2.SCHEMA_VERSION_V2_1 else SidecarMetadataV2.SCHEMA_VERSION_V2,
@@ -189,6 +191,7 @@ class RecordingStorageManager(
             location = request.location,
             vaultLocked = request.vaultLocked,
             provenance = provenanceSeal,
+            derivedFromSha256 = request.derivedFromSha256?.trim()?.takeIf { it.isNotEmpty() },
             bookmarks = resolvedBookmarks,
             notes = request.notes,
             talkerPhone = request.phoneNumber,
@@ -271,8 +274,27 @@ class RecordingStorageManager(
     }
 
     /**
-     * Atomically updates inline notes and bookmarks in an existing recording's .props JSON sidecar.
+     * Explicit user-confirmed deletion of a single recording, its .props JSON sidecar,
+     * and any linked .props/media evidence photo attachments. Never invoked automatically.
      */
+    fun deleteRecordingExplicitly(entry: RecordedEntry): Boolean {
+        entry.metadata?.bookmarks?.forEach { mark ->
+            val mediaFile = SidecarStorageContract.resolveAttachmentFile(entry.audioFile, mark.attachment)
+            if (mediaFile != null && mediaFile.exists() && mediaFile.isFile) {
+                runCatching { mediaFile.delete() }
+            }
+        }
+        val sidecar = entry.sidecarFile ?: SidecarStorageContract.sidecarFileForAudio(entry.audioFile)
+        if (sidecar.exists()) {
+            runCatching { sidecar.delete() }
+        }
+        return if (entry.audioFile.exists()) {
+            runCatching { entry.audioFile.delete() }.getOrDefault(false)
+        } else {
+            true
+        }
+    }
+
     /**
      * Atomically toggles Private Vault protection on an existing recording's .props JSON sidecar.
      */

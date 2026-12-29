@@ -18,7 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.automirrored.outlined.MergeType
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -28,11 +30,16 @@ import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,10 +52,13 @@ import com.aim.recorder.capture.CaptureStatus
 import com.aim.recorder.capture.RecordingForegroundService
 import com.aim.recorder.capture.RecordingSourceType
 import com.aim.recorder.capture.RecordingTelemetryState
+import com.aim.recorder.codec.StudioEditEngine
 import com.aim.recorder.dsp.PreRollRingBuffer
 import com.aim.recorder.storage.AudioCodecProfile
 import com.aim.recorder.storage.BookmarkPhotoHelper
+import com.aim.recorder.storage.RecordedEntry
 import com.aim.recorder.storage.RecorderAppConfig
+import com.aim.recorder.storage.RecordingStorageManager
 import com.aim.recorder.ui.components.AimGlassCard
 import com.aim.recorder.ui.components.AimInfoBubble
 import com.aim.recorder.ui.components.AimMatrixButton
@@ -61,22 +71,68 @@ import com.aim.recorder.ui.theme.InterFontFamily
 import com.aim.recorder.ui.theme.JetBrainsMonoFamily
 import com.aim.recorder.ui.theme.LocalAimTokens
 import com.aim.recorder.ui.theme.LocalMatrixScramblePulse
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.Locale
+
+private enum class StudioEditorMode(val label: String) {
+    TRIM("Trim"),
+    CUT_MIDDLE("Cut Middle"),
+    SPLICE("Splice / Merge")
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VoiceMemoStudioScreen(
     telemetry: RecordingTelemetryState,
     appConfig: RecorderAppConfig,
+    storagePath: String,
+    recordings: List<RecordedEntry>,
+    initialEditPath: String? = null,
+    onClearInitialEditPath: () -> Unit = {},
+    onRecordingListChanged: () -> Unit = {},
     hasMicPermission: Boolean,
     onRequestMicPermission: () -> Unit
 ) {
     val context = LocalContext.current
     val tokens = LocalAimTokens.current
     val pulseGlobal = LocalMatrixScramblePulse.current
+    val scope = rememberCoroutineScope()
     var memoTitle by remember { mutableStateOf("") }
     var customMarkLabel by remember { mutableStateOf("") }
-    var pendingCaptureFile by remember { mutableStateOf<java.io.File?>(null) }
+    var pendingCaptureFile by remember { mutableStateOf<File?>(null) }
+
+    var editorMode by remember { mutableStateOf(StudioEditorMode.TRIM) }
+    var selectedClipPath by remember { mutableStateOf<String?>(null) }
+    var rangeStartMs by remember { mutableLongStateOf(0L) }
+    var rangeEndMs by remember { mutableLongStateOf(1_000L) }
+    var spliceQueuePaths by remember { mutableStateOf<List<String>>(emptyList()) }
+    var spliceTitleDraft by remember { mutableStateOf("") }
+    var isEditingAudio by remember { mutableStateOf(false) }
+    var editStatusMsg by remember { mutableStateOf<String?>(null) }
+    var editStatusError by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialEditPath) {
+        if (!initialEditPath.isNullOrBlank()) {
+            selectedClipPath = initialEditPath
+            editorMode = StudioEditorMode.TRIM
+            onClearInitialEditPath()
+        }
+    }
+
+    val recentEditable = remember(recordings) { recordings.take(12) }
+    val selectedEntry = remember(recentEditable, selectedClipPath) {
+        recentEditable.firstOrNull { it.audioFile.absolutePath == selectedClipPath }
+            ?: recentEditable.firstOrNull()
+    }
+    val selectedDurationMs = (selectedEntry?.metadata?.durationMs ?: 10_000L).coerceAtLeast(1_000L)
+
+    LaunchedEffect(selectedEntry?.audioFile?.absolutePath, selectedDurationMs) {
+        rangeStartMs = 0L
+        rangeEndMs = selectedDurationMs
+    }
 
     val takeLiveEvidencePhoto = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
@@ -440,6 +496,239 @@ fun VoiceMemoStudioScreen(
                     fontFamily = JetBrainsMonoFamily,
                     fontSize = 11.sp,
                     color = tokens.statusError
+                )
+            }
+        }
+
+        AimGlassCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AimSectionLabel(text = "Clip Editor & Splicer")
+                AimInfoBubble(
+                    title = "Non-Destructive Copy-on-Edit",
+                    body = "Trim edges, cut out middle dead sections, or splice multiple recordings together with smooth crossfades. Every edit saves a brand-new derived recording with remapped bookmark timestamps and a fresh provenance seal — originals are never overwritten."
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            AimMonospacePill(
+                text = "COPY-ON-EDIT · ORIGINALS STAY SEALED",
+                accentColor = tokens.statusOnline
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StudioEditorMode.entries.forEach { mode ->
+                    AimMatrixChip(
+                        label = mode.label,
+                        selected = editorMode == mode,
+                        accentColor = tokens.accentSecondary,
+                        onClick = {
+                            editorMode = mode
+                            editStatusMsg = null
+                        }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            if (recentEditable.isEmpty()) {
+                Text(
+                    text = "Record at least one memo or call to trim, cut, or splice clips here.",
+                    fontFamily = InterFontFamily,
+                    fontSize = 12.sp,
+                    color = tokens.textMuted
+                )
+            } else if (editorMode != StudioEditorMode.SPLICE) {
+                Text(
+                    text = "SOURCE CLIP",
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 10.sp,
+                    color = tokens.textMuted
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    recentEditable.take(6).forEach { entry ->
+                        val label = (entry.metadata?.contactName?.takeIf { it.isNotBlank() }
+                            ?: entry.audioFile.nameWithoutExtension).take(20)
+                        val isSel = selectedEntry?.audioFile?.absolutePath == entry.audioFile.absolutePath
+                        AimMatrixChip(
+                            label = label,
+                            selected = isSel,
+                            onClick = { selectedClipPath = entry.audioFile.absolutePath }
+                        )
+                    }
+                }
+
+                if (selectedEntry != null) {
+                    val durMs = selectedDurationMs
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = if (editorMode == StudioEditorMode.TRIM) {
+                            "KEEP RANGE: ${formatStudioDuration(rangeStartMs)} → ${formatStudioDuration(rangeEndMs)} (${formatStudioDuration((rangeEndMs - rangeStartMs).coerceAtLeast(0L))})"
+                        } else {
+                            "REMOVE MIDDLE: ${formatStudioDuration(rangeStartMs)} → ${formatStudioDuration(rangeEndMs)} (keeps ${formatStudioDuration((durMs - (rangeEndMs - rangeStartMs)).coerceAtLeast(0L))})"
+                        },
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 11.sp,
+                        color = tokens.accent
+                    )
+                    Slider(
+                        value = rangeStartMs.toFloat().coerceIn(0f, durMs.toFloat()),
+                        onValueChange = { v ->
+                            val next = v.toLong().coerceIn(0L, (rangeEndMs - 500L).coerceAtLeast(0L))
+                            rangeStartMs = next
+                        },
+                        valueRange = 0f..durMs.toFloat(),
+                        colors = SliderDefaults.colors(
+                            thumbColor = tokens.accent,
+                            activeTrackColor = tokens.accent
+                        )
+                    )
+                    Slider(
+                        value = rangeEndMs.toFloat().coerceIn(0f, durMs.toFloat()),
+                        onValueChange = { v ->
+                            val next = v.toLong().coerceIn((rangeStartMs + 500L).coerceAtMost(durMs), durMs)
+                            rangeEndMs = next
+                        },
+                        valueRange = 0f..durMs.toFloat(),
+                        colors = SliderDefaults.colors(
+                            thumbColor = tokens.accentSecondary,
+                            activeTrackColor = tokens.accentSecondary
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    AimMatrixButton(
+                        text = when {
+                            isEditingAudio -> "Encoding Derived Clip..."
+                            editorMode == StudioEditorMode.TRIM -> "Save Trimmed Copy"
+                            else -> "Save Middle-Cut Copy"
+                        },
+                        icon = Icons.Outlined.ContentCut,
+                        enabled = !isEditingAudio && rangeEndMs > rangeStartMs,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            isEditingAudio = true
+                            editStatusMsg = null
+                            val target = selectedEntry
+                            val start = rangeStartMs
+                            val end = rangeEndMs
+                            val modeSnapshot = editorMode
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    val sm = RecordingStorageManager(File(storagePath))
+                                    if (modeSnapshot == StudioEditorMode.TRIM) {
+                                        StudioEditEngine.trimRecording(context, sm, target, start, end, appConfig)
+                                    } else {
+                                        StudioEditEngine.cutRecordingRange(context, sm, target, start, end, appConfig)
+                                    }
+                                }
+                                editStatusMsg = res.message
+                                editStatusError = !res.success
+                                isEditingAudio = false
+                                if (res.success) onRecordingListChanged()
+                            }
+                        }
+                    )
+                }
+            } else {
+                Text(
+                    text = "TAP 2+ CLIPS IN JOIN ORDER (${spliceQueuePaths.size} SELECTED)",
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 10.sp,
+                    color = tokens.accentSecondary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    recentEditable.take(8).forEach { entry ->
+                        val path = entry.audioFile.absolutePath
+                        val orderIdx = spliceQueuePaths.indexOf(path)
+                        val shortName = (entry.metadata?.contactName?.takeIf { it.isNotBlank() }
+                            ?: entry.audioFile.nameWithoutExtension).take(18)
+                        val chipText = if (orderIdx >= 0) "#${orderIdx + 1} $shortName" else shortName
+                        AimMatrixChip(
+                            label = chipText,
+                            selected = orderIdx >= 0,
+                            accentColor = tokens.accentSecondary,
+                            onClick = {
+                                spliceQueuePaths = if (orderIdx >= 0) {
+                                    spliceQueuePaths.filterNot { it == path }
+                                } else {
+                                    spliceQueuePaths + path
+                                }
+                            }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = spliceTitleDraft,
+                    onValueChange = { spliceTitleDraft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Spliced Clip Title (Optional)") }
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AimMatrixOutlinedButton(
+                        text = "Clear",
+                        enabled = !isEditingAudio && spliceQueuePaths.isNotEmpty(),
+                        modifier = Modifier.weight(0.6f),
+                        onClick = { spliceQueuePaths = emptyList() }
+                    )
+                    AimMatrixButton(
+                        text = if (isEditingAudio) "Splicing..." else "Splice ${spliceQueuePaths.size} Clips",
+                        icon = Icons.AutoMirrored.Outlined.MergeType,
+                        enabled = !isEditingAudio && spliceQueuePaths.size >= 2,
+                        modifier = Modifier.weight(1.4f),
+                        onClick = {
+                            val orderedEntries = spliceQueuePaths.mapNotNull { p ->
+                                recordings.firstOrNull { it.audioFile.absolutePath == p }
+                            }
+                            if (orderedEntries.size < 2) return@AimMatrixButton
+                            isEditingAudio = true
+                            editStatusMsg = null
+                            val titleSnap = spliceTitleDraft
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    val sm = RecordingStorageManager(File(storagePath))
+                                    StudioEditEngine.spliceRecordings(context, sm, orderedEntries, titleSnap, appConfig)
+                                }
+                                editStatusMsg = res.message
+                                editStatusError = !res.success
+                                isEditingAudio = false
+                                if (res.success) {
+                                    spliceQueuePaths = emptyList()
+                                    spliceTitleDraft = ""
+                                    onRecordingListChanged()
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+
+            editStatusMsg?.let { msg ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = msg,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 11.sp,
+                    color = if (editStatusError) tokens.statusError else tokens.statusOnline
                 )
             }
         }

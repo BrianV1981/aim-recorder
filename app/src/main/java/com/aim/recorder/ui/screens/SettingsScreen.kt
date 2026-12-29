@@ -207,6 +207,12 @@ private fun CaptureSettingsTab(
             checked = appConfig.autoRecordVoip,
             onCheckedChange = { onConfigChanged(appConfig.copy(autoRecordVoip = it)) }
         )
+        SettingSwitchRow(
+            title = "Group Feed by Date",
+            subtitle = "Show TODAY / YESTERDAY / calendar day dividers in Recordings Feed",
+            checked = appConfig.groupFeedByDate,
+            onCheckedChange = { onConfigChanged(appConfig.copy(groupFeedByDate = it)) }
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
         Text(
@@ -878,7 +884,7 @@ private fun GuideAndThemeTab(
     }
 
     AimCoffeeSupportCard(
-        appTitleAndVersion = "A.I.M. RECORDER · v1.0.0 · MIT",
+        appTitleAndVersion = "A.I.M. RECORDER · v1.1.0 · MIT",
         description = "Built in the open for sovereign personal infrastructure. Free forever with zero subscriptions — buy Brian a coffee to fuel the A.I.M. Ecosystem.",
         onOpenCoffee = { openUrl("https://buymeacoffee.com/brianv1981") },
         onOpenGithub = { openUrl("https://github.com/BrianV1981/aim-recorder") },
