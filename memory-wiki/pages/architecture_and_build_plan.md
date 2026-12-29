@@ -40,7 +40,7 @@ app/src/main/java/com/aim/recorder/
 ├── dsp/
 │   ├── AudioDspPipeline.kt             # Orchestrates pure-Kotlin PCM-16 frame processing + RMS dB meter
 │   ├── BiquadHighPassFilter.kt         # 80 Hz 2nd-order Butterworth HPF (kills rumble/wind/handling noise)
-│   ├── AdaptiveAgcProcessor.kt         # Fast-attack (5ms), smooth-release (250ms) noise-gated AGC (+6..+20 dB)
+│   ├── AdaptiveAgcProcessor.kt         # dB-domain soft-knee + hangover AGC (Call: +34 dB, -68/-75 dB knee, 350 ms hold, +12 dB floor; Memo: +14 dB, -48 dB gate)
 │   └── SoftClipLimiter.kt              # Smooth tanh limiter preventing near-end clipping
 ├── codec/
 │   ├── AudioStreamEncoder.kt           # Interface for streaming PCM -> compressed audio + SHA-256

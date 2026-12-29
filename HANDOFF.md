@@ -1,9 +1,9 @@
 # A.I.M. Recorder (`aim-recorder`) — Engineering Handoff
 
-> **Updated:** 2026-12-29T15:57:00-05:00
+> **Updated:** 2026-12-29T17:42:00-05:00
 > **Updated by:** Antigravity (`cc801e7b-ce68-4180-8ef6-96da65a248fb`)
-> **Current Baseline:** **`v1.1.1` Phase 2 + `NOTICE` + `README` Banner (`ea381a5`)** on `BrianV1981/aim-recorder` `main` (`Apache-2.0` `LICENSE` + canonical `NOTICE`, `versionCode=13`, **`81/81`** pure-JVM tests green across `:wear-protocol` + `:app`, `0` Kotlin warnings across all 3 modules, `:app` + `:wear` `lintVitalRelease` clean, `Android CI` Run `52467241138` green, **live on BOTH Galaxy S23 handsets: Brian's `dev-phone` `RFCW21FWELN` AND wife's business S23 `prod-primary` `RFCW20HDZ9W` alongside `aim-mobile-backup v0.7.2`**)
-> **Priority Mission:** Execute auditor-verified **`v1.1.1` Audit Remediation Phase 3 — GitHub Issue #10 (`REC-008`: Wear OS Companion Bridge Lifecycle Hardening & `:wear` Pure-JVM Unit Tests)**, followed by **Issue #11 (Phase 4)** — **performing a mandatory `/aim-handoff` after every completed phase/issue**
+> **Current Baseline:** **`v1.1.1` P0 Call-Audio DSP Fix + Phase 2 + `NOTICE` + `README` Banner (`75e455d`)** on `BrianV1981/aim-recorder` `main` (`Apache-2.0` `LICENSE` + canonical `NOTICE`, `versionCode=13`, **`83/83`** pure-JVM tests green across `:wear-protocol` + `:app`, `0` Kotlin warnings across all 3 modules, `:app` + `:wear` `lintVitalRelease` clean, `Android CI` Run `52629325679` green; fresh `#14` APK `app/build/outputs/apk/debug/aim-recorder-v1.1.0-debug.apk` [`21,454,238` B, SHA-256 `5591FCE99205DC40AC0592F48F43AB6E4FCE6E8B6FFF753C4D3A095EB7C13AAB`] staged & queued for immediate Wireless ADB push to `dev-phone` `RFCW21FWELN` and `prod-primary` `RFCW20HDZ9W` as soon as Wi-Fi / Wireless Debugging wakes)
+> **Priority Mission:** Push staged `#14` Call-AGC APK to `dev-phone` (`RFCW21FWELN`) & `prod-primary` (`RFCW20HDZ9W`) once back on Wireless ADB, and execute auditor-verified **`v1.1.1` Audit Remediation Phase 3 — GitHub Issue #10 (`REC-008`: Wear OS Companion Bridge Lifecycle Hardening & `:wear` Pure-JVM Unit Tests)**, followed by **Issue #11 (Phase 4)** — **performing a mandatory `/aim-handoff` after every completed phase/issue**
 > **Operator:** Brian (`@BrianV1981`)
 
 ---
@@ -31,6 +31,7 @@
 | `cc801e7b` / Apache-2.0 `NOTICE` (`892ef63`) | Closed **Issue #12** — added canonical `NOTICE` file alongside `LICENSE` (Section 6 trademark reservation matching `aim-mobile-backup/NOTICE`) and linked `NOTICE` in `README.md`; replied via A-Mail to `aim-joshua` | ✅ RESOLVED |
 | `cc801e7b` / Canonical `README` Banner (`ea381a5`) | Closed **Issue #13** — inserted canonical `Built by One Person — Not a SaaS` + Buy Me a Coffee / AIM-Connect paired banner (`<!-- AIM_COFFEE_START --> ... <!-- AIM_COFFEE_END -->`) in `README.md`; CI green (`52467241138`), replied via A-Mail to `aim-joshua` | ✅ RESOLVED |
 | `cc801e7b` / `prod-primary` Live Provisioning | Installed `aim-recorder` (`v1.1.0` + Phase 1/2 hardening) and upgraded `aim-mobile-backup` in place (`v0.5.3 → v0.7.2`) on Brian's wife's business Galaxy S23 (`prod-primary`, `RFCW20HDZ9W`); granted Mic/Phone/CallLog/Contacts/Notifications + `MANAGE_EXTERNAL_STORAGE` + `ACCESS_RESTRICTED_SETTINGS` + `READ_RESTRICTED_MESSAGES` + Doze exemptions, preserved TalkerACR accessibility, and verified `AimCallListenerService connected` + `TelephonyCallMonitor armed (SDK 37)` | ✅ RESOLVED |
+| `cc801e7b` / P0 Call-Audio DSP Fix (`75e455d`) | Closed **Issue #14** — eliminated mid-sentence cellular/VoIP AGC gate-chatter pumping (`25–35 dB` syllable dropouts on Galaxy S23 `MODE_IN_CALL`): upgraded pure-JVM `AdaptiveAgcProcessor` & `DspConfig` with dB-domain gain smoothing, `350 ms` speech hangover (`agcGateHoldMs`), dedicated `260 ms` gate release (`agcGateReleaseMs` decoupled from `12 ms` overload `agcAttackMs`), `-68/-75 dBFS` soft-knee hysteresis, `+12 dB` resting floor (`~ -69.5 dBFS` silence), `45 ms` syllable RMS window, and `+34 dB` default call max gain (`call_agc_profile_version: 2` auto-migrating untouched legacy `28 dB` configs to `34 dB`; `39 → 0` dropouts on 49s Call #3 benchmark; `83/83` tests, `0` warnings, CI Run `52629325679` green; APK staged for Wireless ADB push) | ✅ RESOLVED |
 
 ---
 
@@ -38,7 +39,7 @@
 **A.I.M. Recorder** (`https://github.com/BrianV1981/aim-recorder`, `C:\Users\kingb\aim-recorder`, package `com.aim.recorder`, Apache License 2.0) is a sovereign, zero-ad, zero-paywall, single-APK Android 14/15 **Call, VoIP, and Field Voice Memo Recorder** built in 100% Kotlin + Jetpack Compose using the unified 6-theme `aim-grammar` / Emerald Matrix V4 design system with press-any-button Matrix letter scramble.
 
 - **Locked Default Codec:** **`AAC-LC (.m4a, 48 kbps, 32 kHz mono)`** with split DSP profiles:
-  - **Cellular / VoIP Calls:** `-18 LUFS` target, `+28 dB` max AGC (`14..34 dB`), `-64 dBFS` noise gate, `3 ms` attack / `180 ms` release, `0.89` limiter ceiling.
+  - **Cellular / VoIP Calls (`v2` Soft-Knee Hangover Profile, `#14`):** `-18 LUFS` target, `+34 dB` default max AGC (`14..38 dB`, auto-migrated from legacy `28 dB`), `-68/-75 dBFS` soft-knee hysteresis, `350 ms` speech hangover hold, `260 ms` dB-domain gate release to `+12 dB` resting floor (`~ -69.5 dBFS` hardware silence), `45 ms` syllable RMS window, `12 ms` attack / `280 ms` release, `0.89` limiter ceiling.
   - **Field Voice Memos:** Crisp studio profile (`+14 dB` max AGC, `-48 dBFS` gate — untouched #1 winner).
 - **Canonical Storage:** `/storage/emulated/0/Documents/AIMRecorder/All/` + `.props/<stem>.json` (Schema `v2.0` + TalkerACR aliases) → instant broadcast `com.aim.recorder.ACTION_RECORDING_FINALIZED` to `com.aim.mobilebackup` (`v0.5.8` live on S23) → `aim-calendar` (`ecc019d`, `:8765` / `:8766`).
 
@@ -125,6 +126,6 @@
 ---
 
 ## 9. IMMEDIATE NEXT STEPS
-1. Run `.\aim.ps1 doctor`, `git status -sb`, `gh issue view 10 --repo BrianV1981/aim-recorder`, and `aim-mail check aim-recorder --json`.
-2. Spawn the isolated worktree for **Phase 3 (Issue #10)** via `.\aim.ps1 fix 10` and implement `REC-008` (`WearCompanionBridgeService` auto-start/reconnect from `AimCallListenerService` & `MainActivity` + Bluetooth state recovery + `:wear` pure-JVM unit test suite + `.github/workflows/ci.yml` report artifact upload) with `0` failures and `0` Kotlin warnings.
-3. Copy verified debug APKs to root `app/build/outputs/apk/debug/` and `wear/build/outputs/apk/debug/`, stop Gradle daemon (`.\gradlew.bat --stop`), promote (`..\..\aim.ps1 promote`), install/verify on S23 `RFCW21FWELN` (preserving `enabled_accessibility_services`), close **Issue #10** with commit SHA & CI run link, and **immediately execute `/aim-handoff`** before Phase 4 (**Issue #11**).
+1. Run `.\aim.ps1 doctor`, `git status -sb`, `gh issue list --repo BrianV1981/aim-recorder --state open`, and `aim-mail check aim-recorder --json`.
+2. Check Wireless ADB (`$env:ADB_MDNS_OPENSCREEN = "1"; & $adb start-server; Start-Sleep -Seconds 5; & $adb mdns services`) and as soon as `dev-phone` (`RFCW21FWELN`) and/or `prod-primary` (`RFCW20HDZ9W`) wake on Wi-Fi, install the staged Issue #14 APK (`app/build/outputs/apk/debug/aim-recorder-v1.1.0-debug.apk`, SHA-256 `5591FCE99205DC40AC0592F48F43AB6E4FCE6E8B6FFF753C4D3A095EB7C13AAB`) with `adb install -r` while preserving `enabled_accessibility_services` (`@($cur -split ':')`).
+3. Spawn the isolated worktree for **Phase 3 (Issue #10)** via `.\aim.ps1 fix 10` and implement `REC-008` (`WearCompanionBridgeService` auto-start/reconnect from `AimCallListenerService` & `MainActivity` + Bluetooth state recovery + `:wear` pure-JVM unit test suite + `.github/workflows/ci.yml` report artifact upload) with `0` failures and `0` Kotlin warnings, promote (`..\..\aim.ps1 promote`), close **Issue #10**, and **immediately execute `/aim-handoff`** before Phase 4 (**Issue #11**).
