@@ -41,7 +41,7 @@
 ## 3. THE UNCOPYABLE SOVEREIGN MOAT (What No App Store Competitor Can Replicate)
 
 App Store competitors are structurally trapped by **three constraints** they can never escape:
-1. **Google Play Store Accessibility Bans:** Play-distributed apps MUST hack around Google with broken 2-APK Helper installers or abandon real call recording. Sideloaded MIT `aim-recorder` ships **1 native APK** with zero Play Store censorship.
+1. **Google Play Store Accessibility Bans:** Play-distributed apps MUST hack around Google with broken 2-APK Helper installers or abandon real call recording. Sideloaded Apache-2.0 `aim-recorder` ships **1 native APK** with zero Play Store censorship.
 2. **Cloud SaaS Unit Economics:** Otter, Plaud, and Notta *must* meter minutes (`300 / 1,200 / 1,800 min`), throttle "Unlimited" plans, and trap your audio on their servers to survive financially.
 3. **Closed Siloed Storage:** Competitors trap your recordings inside proprietary cloud databases so switching hurts.
 
@@ -50,7 +50,7 @@ App Store competitors are structurally trapped by **three constraints** they can
 2. **Open Cryptographic Provenance (`SHA-256` + Schema `v2.0` + Optional Tamper-Evident Chaining):** Every recording ships with an atomic `.props/<stem>.json` containing exact `sha256`, UTC ISO timestamps, audio source, DSP settings, GPS (optional), bookmarks, and inline notes — ready for legal/business audit trails, Obsidian/Markdown vaults, or any third-party tool.
 3. **Acoustic Handset Science (Empirical Calibration Wizard + Split Call/Memo DSP):** Nobody else benchmarks all 4 Android `AudioSource` pathways on the user's exact handset in 10 seconds and applies separate `-18 LUFS` cellular/VoIP AGC vs studio memo DSP.
 4. **Full Life-OS Pipeline (Not Just a Dead Audio Folder):** Recordings aren't orphaned MP3 files — they automatically interleave with your SMS/MMS/RCS history, daily calendar timeline, timestamped `[MM:SS]` bookmarks, job-site notes, and searchable personal RAG memory (`aim-calendar` / `aim-connect`).
-5. **Zero-Trust Privacy & Sovereign UX:** Zero ads, zero telemetry, zero Play Services, MIT-licensed open source, 6 canonical A.I.M. themes with Matrix scramble polish, and optional client-side AES-256-GCM encryption for any external cloud destination.
+5. **Zero-Trust Privacy & Sovereign UX:** Zero ads, zero telemetry, zero Play Services, Apache-2.0-licensed open source, 6 canonical A.I.M. themes with Matrix scramble polish, and optional client-side AES-256-GCM encryption for any external cloud destination.
 
 ---
 

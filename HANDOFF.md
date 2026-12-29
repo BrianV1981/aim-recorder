@@ -1,9 +1,9 @@
 # A.I.M. Recorder (`aim-recorder`) — Engineering Handoff
 
-> **Updated:** 2026-12-28T19:24:00-05:00
+> **Updated:** 2026-12-28T20:41:00-05:00
 > **Updated by:** Antigravity (`f1fc5baf-f0f2-4a4b-a286-69c4b2c3230d`)
-> **Current Baseline:** **`v1.1.0`** (`49dc238` on `BrianV1981/aim-recorder` `main`, `versionCode=13`, `71/71` pure-JVM tests green across `:wear-protocol` + `:app`, `0` Kotlin warnings across all 3 modules, `Android CI` Run `52415974970` green, installed live on Brian's Galaxy S23 `RFCW21FWELN`; latest tagged GitHub Release is `v1.0.0`)
-> **Priority Mission:** Maintain steady-state `v1.1.0` baseline, optionally publish tagged `v1.1.0` GitHub Release on Operator command, and execute Operator Brian's next prioritized feature or ecosystem directive (zero open GitHub issues) — **performing a mandatory `/aim-handoff` after every completed phase/issue**
+> **Current Baseline:** **`v1.1.0`** (`d60a24f` on `BrianV1981/aim-recorder` `main`, `Apache-2.0` license, `versionCode=13`, `71/71` pure-JVM tests green across `:wear-protocol` + `:app`, `0` Kotlin warnings across all 3 modules, live GitHub Release `https://github.com/BrianV1981/aim-recorder/releases/tag/v1.1.0` via Run `52424491693`, installed live on Brian's Galaxy S23 `RFCW21FWELN`; `prod-primary` `RFCW20HDZ9W` queued once back on Wi-Fi)
+> **Priority Mission:** Maintain steady-state `v1.1.0` (`Apache-2.0`) baseline, push `v1.1.0` to `prod-primary` (`RFCW20HDZ9W`) once back on Wi-Fi, and execute Operator Brian's next prioritized directive (zero open GitHub issues) — **performing a mandatory `/aim-handoff` after every completed phase/issue**
 > **Operator:** Brian (`@BrianV1981`)
 
 ---
@@ -24,11 +24,12 @@
 | `f1fc5baf` / `v0.7.0` (`9fece84`) | Closed **Issue #4** — shipped pure-JVM `:wear-protocol` (CRC-32 framed chunk transfer + remote commands), `:wear` Wear OS Companion (`com.aim.recorder.wear`, `minSdk=30`, Pure OLED Black & Emerald Matrix Compose UI, offline `AAC-LC 48k` wrist recorder, ProtoLayout Quick Tile, live phone-call remote), and phone-side FOSS Bluetooth RFCOMM `WearCompanionBridgeService` + `WearSidecarMerger` (zero Play Services in `:app` and `:wear`); `66/66` tests, `0` warnings, multi-module CI green (`52409366824`), Phone + Wear APKs staged | ✅ RESOLVED |
 | `f1fc5baf` / `v1.0.0` (`ddd7dc7`, tag `v1.0.0`) | Closed **Issue #5** — **Sovereign Public Launch** shipped & published live on GitHub Releases (`v1.0.0` with Phone + Wear APKs + `SHA256SUMS.txt`): reproducible env-driven release signing + F-Droid `dependenciesInfo` exclusion, `.github/workflows/release.yml`, Obtainium JSON configs (`distribution/`), F-Droid `fastlane/metadata/android/en-US/`, empirical `docs/BENCHMARKS.md`, flagship `README.md`; `66/66` tests, `0` warnings, `lintVitalRelease` clean, CI (`52412034782`) + Release (`52412093208`) both green, live on S23 (`RFCW21FWELN`), and opened **Issue #6 (`v1.1.0`)** | ✅ RESOLVED |
 | `f1fc5baf` / `v1.1.0` (`49dc238`) | Closed **Issue #6** — shipped pure-JVM `RecordingDateGrouper` (`TODAY / YESTERDAY / Date` Feed dividers + `group_feed_by_date` Settings toggle), confirmation-guarded manual `deleteRecordingExplicitly` (removes audio + `.props/*.json` + linked `.props/media` photos), and Non-Destructive Copy-on-Edit Studio Audio Editor & Clip Splicer (pure-JVM `AudioClipEditor` Trim/Cut/Splice with `15 ms` crossfade & exact `bookmarks[]` remapping + native zero-FFmpeg `MediaExtractor`/`MediaCodec` `AudioClipDecoder` + `StudioEditEngine` emitting `derived_from_sha256` + fresh provenance seal); `71/71` tests, `0` warnings, CI green (`52415974970`), live on S23 (`RFCW21FWELN`, `versionCode=13`) | ✅ RESOLVED |
+| `f1fc5baf` / `v1.1.0` Release & License (`d60a24f`, tag `v1.1.0`) | Published live GitHub Release `v1.1.0` (`Release APK & Checksums` Run `52424491693` green, Phone + Wear APKs + `SHA256SUMS.txt`) and closed **Issue #7** — relicensed entire repo from MIT to **Apache License 2.0 (`Apache-2.0`)** across `LICENSE`, `README.md`, `AGENTS.md`, F-Droid `full_description.txt`, and `SettingsScreen.kt` (`71/71` tests, `0` warnings) | ✅ RESOLVED |
 
 ---
 
 ## 1. PROJECT IDENTITY
-**A.I.M. Recorder** (`https://github.com/BrianV1981/aim-recorder`, `C:\Users\kingb\aim-recorder`, package `com.aim.recorder`, MIT License) is a sovereign, zero-ad, zero-paywall, single-APK Android 14/15 **Call, VoIP, and Field Voice Memo Recorder** built in 100% Kotlin + Jetpack Compose using the unified 6-theme `aim-grammar` / Emerald Matrix V4 design system with press-any-button Matrix letter scramble.
+**A.I.M. Recorder** (`https://github.com/BrianV1981/aim-recorder`, `C:\Users\kingb\aim-recorder`, package `com.aim.recorder`, Apache License 2.0) is a sovereign, zero-ad, zero-paywall, single-APK Android 14/15 **Call, VoIP, and Field Voice Memo Recorder** built in 100% Kotlin + Jetpack Compose using the unified 6-theme `aim-grammar` / Emerald Matrix V4 design system with press-any-button Matrix letter scramble.
 
 - **Locked Default Codec:** **`AAC-LC (.m4a, 48 kbps, 32 kHz mono)`** with split DSP profiles:
   - **Cellular / VoIP Calls:** `-18 LUFS` target, `+28 dB` max AGC (`14..34 dB`), `-64 dBFS` noise gate, `3 ms` attack / `180 ms` release, `0.89` limiter ceiling.
@@ -100,7 +101,7 @@
 ---
 
 ## 7. THE FULL PICTURE / WHAT COMES AFTER
-- All 6 codified roadmap issues (**#1 `v0.4.0` → #5 `v1.0.0` + #6 `v1.1.0`**) are shipped, CI-verified, and live on Brian's Galaxy S23. `aim-recorder` now unifies every paywalled recorder feature plus non-destructive copy-on-edit trimming/splicing and daily feed grouping inside a single MIT-licensed, zero-Play-Services APK backed by infinite local Whisper `large-v3` + Pyannote diarization (`aim-calendar`) and instant delta backup (`aim-mobile-backup`).
+- All 7 codified issues (**#1 `v0.4.0` → #5 `v1.0.0`, #6 `v1.1.0`, #7 `Apache-2.0`**) are shipped, CI-verified, and live on Brian's Galaxy S23. `aim-recorder` now unifies every paywalled recorder feature plus non-destructive copy-on-edit trimming/splicing and daily feed grouping inside a single Apache-2.0-licensed, zero-Play-Services APK backed by infinite local Whisper `large-v3` + Pyannote diarization (`aim-calendar`) and instant delta backup (`aim-mobile-backup`).
 - Post-`v1.1.0` expansion paths: tag `v1.1.0` GitHub Release when ready, gather field feedback on Studio editing & Wear OS sync, or begin optional iOS companion (`aim-recorder-ios` field memo + iOS 18.1 call export) documented in `memory-wiki/pages/apple_ios_and_ecosystem_strategy.md`.
 
 ---
@@ -109,7 +110,7 @@
 - **Direct, concise, zero fluff.** End every response with the mandatory `🔊` Spoken Summary block (`AGENTS.md` §1).
 - **Mandatory Per-Phase `/aim-handoff`:** Complete one roadmap phase/issue at a time, then immediately execute `/aim-handoff` before moving to the next phase.
 - **YOLO Restraint Mandate:** Answer Inquiries and STOP; never mutate code or send A-Mail unprompted.
-- **Sovereignty & Zero Play Services:** Zero ads, zero trackers, zero Play Services, zero silent auto-deletes, MIT open source, unified 6-theme `aim-grammar` + Matrix button scramble across `aim-recorder` and `aim-mobile-backup`.
+- **Sovereignty & Zero Play Services:** Zero ads, zero trackers, zero Play Services, zero silent auto-deletes, Apache License 2.0 open source, unified 6-theme `aim-grammar` + Matrix button scramble across `aim-recorder` and `aim-mobile-backup`.
 
 ---
 
