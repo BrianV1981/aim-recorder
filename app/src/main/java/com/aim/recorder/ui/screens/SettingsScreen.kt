@@ -43,9 +43,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aim.recorder.calibration.AudioSourceCandidate
 import com.aim.recorder.capture.AudioInputRouter
 import com.aim.recorder.capture.OneShotLocationResolver
+import com.aim.recorder.capture.RecordingStateBus
 import com.aim.recorder.capture.RuleFilterMode
 import com.aim.recorder.capture.ShakeSensitivity
 import com.aim.recorder.capture.WearCompanionBridgeService
@@ -54,6 +56,7 @@ import com.aim.recorder.dsp.PreRollRingBuffer
 import com.aim.recorder.dsp.SilenceSkipVadConfig
 import com.aim.recorder.security.ChainVerificationReport
 import com.aim.recorder.security.ProvenanceChainLedger
+import com.aim.recorder.security.StandaloneSyncCoordinator
 import com.aim.recorder.security.SyncDestinationType
 import com.aim.recorder.storage.AudioCodecProfile
 import com.aim.recorder.storage.InputDevicePreference
@@ -605,6 +608,7 @@ private fun VaultAndRulesSettingsTab(
 ) {
     val tokens = LocalAimTokens.current
     val scope = rememberCoroutineScope()
+    val telemetry by RecordingStateBus.state.collectAsStateWithLifecycle()
     var allowDraft by remember(appConfig.allowlistNumbers) {
         mutableStateOf(appConfig.allowlistNumbers.joinToString(", "))
     }
@@ -613,6 +617,7 @@ private fun VaultAndRulesSettingsTab(
     }
     var verifyingChain by remember { mutableStateOf(false) }
     var chainReport by remember { mutableStateOf<ChainVerificationReport?>(null) }
+    var testingSync by remember { mutableStateOf(false) }
 
     AimGlassCard {
         Row(
@@ -787,6 +792,53 @@ private fun VaultAndRulesSettingsTab(
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     label = { Text("Zero-Trust Encryption Passphrase") }
+                )
+                if (appConfig.standaloneSyncPassphrase.isBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Fail-closed guard active: uploads stay blocked until a passphrase is set.",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 10.sp,
+                        color = tokens.statusWarning
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            AimMatrixButton(
+                text = if (testingSync || telemetry.isStandaloneSyncRunning) {
+                    "Testing Sync Endpoint..."
+                } else {
+                    "Test Cloud Sync Connection"
+                },
+                enabled = !testingSync && !telemetry.isStandaloneSyncRunning,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    testingSync = true
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            StandaloneSyncCoordinator.testConnection(appConfig, publishTelemetry = true)
+                        }
+                        testingSync = false
+                    }
+                }
+            )
+            val syncErr = telemetry.lastStandaloneSyncError
+            val syncOk = telemetry.lastStandaloneSyncSummary
+            if (!syncErr.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = syncErr,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 11.sp,
+                    color = tokens.statusError
+                )
+            } else if (!syncOk.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = syncOk,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 11.sp,
+                    color = tokens.statusOnline
                 )
             }
         }

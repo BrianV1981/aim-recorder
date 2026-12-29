@@ -4,8 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import com.aim.recorder.storage.RecordingSettingsStore
-import java.io.File
+import com.aim.recorder.security.AndroidKeystoreSecretProtector
 
 /**
  * Exported BroadcastReceiver exposing A.I.M. Recorder's Public Automation Intent API
@@ -17,9 +16,7 @@ class AutomationIntentReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
         val appContext = context.applicationContext
-        val config = RecordingSettingsStore(
-            File(appContext.filesDir, RecordingSettingsStore.CONFIG_FILE_NAME)
-        ).load()
+        val config = AndroidKeystoreSecretProtector.openSettingsStore(appContext).load()
 
         val extrasMap = buildMap<String, String?> {
             put(AutomationIntentContract.EXTRA_LABEL, intent.getStringExtra(AutomationIntentContract.EXTRA_LABEL))

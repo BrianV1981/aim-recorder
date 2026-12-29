@@ -10,8 +10,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
-import com.aim.recorder.storage.RecordingSettingsStore
-import java.io.File
+import com.aim.recorder.security.AndroidKeystoreSecretProtector
 
 /**
  * Minimal native AccessibilityService living directly inside com.aim.recorder (Single-APK Invariant).
@@ -83,9 +82,7 @@ class AimCallListenerService : AccessibilityService() {
         val inCommunication = mode == AudioManager.MODE_IN_COMMUNICATION
         val cellularActive = mode == AudioManager.MODE_IN_CALL
 
-        val settingsStore = RecordingSettingsStore(
-            File(applicationContext.filesDir, RecordingSettingsStore.CONFIG_FILE_NAME)
-        )
+        val settingsStore = AndroidKeystoreSecretProtector.openSettingsStore(applicationContext)
         val rulesConfig = settingsStore.load().toRulesConfig()
         val action = voipDetector.onCommunicationAudioModeChanged(
             inCommunicationMode = inCommunication,

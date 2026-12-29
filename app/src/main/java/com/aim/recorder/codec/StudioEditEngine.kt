@@ -4,6 +4,7 @@ import android.content.Context
 import com.aim.recorder.capture.CallDirection
 import com.aim.recorder.capture.RecordingSourceType
 import com.aim.recorder.dsp.AudioClipEditor
+import com.aim.recorder.security.StandaloneSyncCoordinator
 import com.aim.recorder.security.VaultFilterPolicy
 import com.aim.recorder.storage.AimBackupHandshake
 import com.aim.recorder.storage.AudioCodecProfile
@@ -215,6 +216,12 @@ object StudioEditEngine {
         if (VaultFilterPolicy.shouldAllowExternalSync(finalized.metadata, config.syncVaultRecordings)) {
             AimBackupHandshake.notifyRecordingFinalized(
                 context = context.applicationContext,
+                audioFile = finalized.audioFile,
+                sidecarFile = finalized.sidecarFile,
+                metadata = finalized.metadata
+            )
+            StandaloneSyncCoordinator.dispatchAsync(
+                config = config,
                 audioFile = finalized.audioFile,
                 sidecarFile = finalized.sidecarFile,
                 metadata = finalized.metadata

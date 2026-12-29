@@ -14,10 +14,9 @@ import com.aim.recorder.capture.CaptureStatus
 import com.aim.recorder.capture.RecordingForegroundService
 import com.aim.recorder.capture.RecordingSourceType
 import com.aim.recorder.capture.RecordingStateBus
-import com.aim.recorder.storage.RecordingSettingsStore
+import com.aim.recorder.security.AndroidKeystoreSecretProtector
 import com.aim.recorder.ui.theme.AimUiTheme
 import com.aim.recorder.ui.theme.tokensFor
-import java.io.File
 
 /**
  * Shared 6-theme palette and RemoteViews synchronization engine for A.I.M. Recorder's
@@ -308,9 +307,8 @@ object AimRecorderWidgetProvider {
         )
     }
 
-    private fun loadConfig(context: Context) = RecordingSettingsStore(
-        File(context.applicationContext.filesDir, RecordingSettingsStore.CONFIG_FILE_NAME)
-    ).load()
+    private fun loadConfig(context: Context) =
+        AndroidKeystoreSecretProtector.openSettingsStore(context).load()
 }
 
 /**

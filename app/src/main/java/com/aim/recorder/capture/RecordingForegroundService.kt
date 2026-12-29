@@ -39,18 +39,15 @@ import com.aim.recorder.dsp.AudioDspPipeline
 import com.aim.recorder.dsp.PreRollRingBuffer
 import com.aim.recorder.dsp.SilenceSkipVadConfig
 import com.aim.recorder.dsp.SilenceSkipVadProcessor
-import com.aim.recorder.security.S3CompatibleSyncDestination
-import com.aim.recorder.security.SyncDestination
-import com.aim.recorder.security.SyncDestinationType
+import com.aim.recorder.security.AndroidKeystoreSecretProtector
+import com.aim.recorder.security.StandaloneSyncCoordinator
 import com.aim.recorder.security.VaultFilterPolicy
-import com.aim.recorder.security.WebDavSyncDestination
 import com.aim.recorder.storage.AimBackupHandshake
 import com.aim.recorder.storage.AudioCodecProfile
 import com.aim.recorder.storage.RecorderAppConfig
 import com.aim.recorder.storage.RecordingBookmark
 import com.aim.recorder.storage.RecordingFinalizationRequest
 import com.aim.recorder.storage.RecordingLocation
-import com.aim.recorder.storage.RecordingSettingsStore
 import com.aim.recorder.storage.RecordingStorageManager
 import com.aim.recorder.storage.SidecarStorageContract
 import com.aim.recorder.ui.widget.AimRecorderWidgetProvider
@@ -711,43 +708,14 @@ class RecordingForegroundService : Service() {
         sidecarFile: File?,
         metadata: com.aim.recorder.storage.SidecarMetadataV2
     ) {
-        val destination: SyncDestination = when (config.resolvedStandaloneSyncType()) {
-            SyncDestinationType.NONE -> return
-            SyncDestinationType.WEBDAV -> WebDavSyncDestination(
-                baseUrl = config.standaloneSyncUrl,
-                username = config.standaloneSyncUsername,
-                password = config.standaloneSyncSecret
-            )
-
-            SyncDestinationType.S3_COMPATIBLE -> S3CompatibleSyncDestination(
-                endpointUrl = config.standaloneSyncUrl,
-                bucket = config.standaloneSyncBucket,
-                region = config.standaloneSyncRegion,
-                accessKeyId = config.standaloneSyncUsername,
-                secretAccessKey = config.standaloneSyncSecret
-            )
+        StandaloneSyncCoordinator.dispatchAsync(
+            config = config,
+            audioFile = audioFile,
+            sidecarFile = sidecarFile,
+            metadata = metadata
+        ) { res ->
+            Log.i(TAG, "Standalone sync finished: success=${res.success} (${res.message})")
         }
-        val mediaFiles = metadata.bookmarks.mapNotNull { mark ->
-            SidecarStorageContract.resolveAttachmentFile(audioFile, mark.attachment)?.takeIf { it.exists() }
-        }
-        val passphrase = if (config.standaloneSyncEncryptEnabled) {
-            config.standaloneSyncPassphrase.takeIf { it.isNotBlank() }
-        } else {
-            null
-        }
-        Thread({
-            val res = runCatching {
-                destination.uploadRecording(
-                    audioFile = audioFile,
-                    sidecarFile = sidecarFile,
-                    mediaFiles = mediaFiles,
-                    encryptPassphrase = passphrase
-                )
-            }.getOrElse { err ->
-                com.aim.recorder.security.SyncUploadResult(false, 0, passphrase != null, err.message ?: "Sync error")
-            }
-            Log.i(TAG, "Standalone ${destination.displayName} sync: success=${res.success} (${res.message})")
-        }, "aim-standalone-sync").start()
     }
 
     private fun registerShakeSensorIfEnabled(config: RecorderAppConfig) {
@@ -815,9 +783,7 @@ class RecordingForegroundService : Service() {
     }
 
     private fun loadAppConfig(): RecorderAppConfig {
-        return RecordingSettingsStore(
-            File(filesDir, RecordingSettingsStore.CONFIG_FILE_NAME)
-        ).load()
+        return AndroidKeystoreSecretProtector.openSettingsStore(applicationContext).load()
     }
 
     private data class OpenedAudioRecord(

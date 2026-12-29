@@ -14,8 +14,10 @@ import android.os.Environment
 import android.os.IBinder
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.aim.recorder.security.AndroidKeystoreSecretProtector
+import com.aim.recorder.security.StandaloneSyncCoordinator
+import com.aim.recorder.security.VaultFilterPolicy
 import com.aim.recorder.storage.AimBackupHandshake
-import com.aim.recorder.storage.RecordingSettingsStore
 import com.aim.recorder.storage.RecordingStorageManager
 import com.aim.recorder.storage.WearSidecarMerger
 import com.aim.recorder.wear.protocol.WearMemoAck
@@ -23,7 +25,6 @@ import com.aim.recorder.wear.protocol.WearRemoteCommand
 import com.aim.recorder.wear.protocol.WearTelemetrySnapshot
 import com.aim.recorder.wear.protocol.WearTransferProtocol
 import com.aim.recorder.wear.protocol.WearTransferReassembler
-import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -186,9 +187,7 @@ class WearCompanionBridgeService : Service() {
         manifest: com.aim.recorder.wear.protocol.WearMemoManifest,
         audioBytes: ByteArray
     ): WearMemoAck {
-        val config = RecordingSettingsStore(
-            File(filesDir, RecordingSettingsStore.CONFIG_FILE_NAME)
-        ).load()
+        val config = AndroidKeystoreSecretProtector.openSettingsStore(applicationContext).load()
         val hasAllFiles = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Environment.isExternalStorageManager()
         } else {
@@ -209,12 +208,20 @@ class WearCompanionBridgeService : Service() {
         )
 
         if (result.accepted && !result.duplicate && result.audioFile != null && result.metadata != null) {
-            AimBackupHandshake.notifyRecordingFinalized(
-                context = applicationContext,
-                audioFile = result.audioFile,
-                sidecarFile = result.sidecarFile,
-                metadata = result.metadata
-            )
+            if (VaultFilterPolicy.shouldAllowExternalSync(result.metadata, config.syncVaultRecordings)) {
+                AimBackupHandshake.notifyRecordingFinalized(
+                    context = applicationContext,
+                    audioFile = result.audioFile,
+                    sidecarFile = result.sidecarFile,
+                    metadata = result.metadata
+                )
+                StandaloneSyncCoordinator.dispatchAsync(
+                    config = config,
+                    audioFile = result.audioFile,
+                    sidecarFile = result.sidecarFile,
+                    metadata = result.metadata
+                )
+            }
             Log.i(TAG, "Merged Wear OS memo ${result.audioFile.name} (${result.metadata.bookmarks.size} marks)")
         }
 

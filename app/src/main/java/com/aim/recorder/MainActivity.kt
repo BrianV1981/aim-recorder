@@ -60,10 +60,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aim.recorder.capture.AimCallListenerService
 import com.aim.recorder.capture.CaptureStatus
 import com.aim.recorder.capture.RecordingStateBus
+import com.aim.recorder.security.AndroidKeystoreSecretProtector
 import com.aim.recorder.security.BiometricVaultController
 import com.aim.recorder.storage.RecordedEntry
 import com.aim.recorder.storage.RecorderAppConfig
-import com.aim.recorder.storage.RecordingSettingsStore
 import com.aim.recorder.storage.RecordingStorageManager
 import com.aim.recorder.ui.components.AimGlassCard
 import com.aim.recorder.ui.components.AimMatrixButton
@@ -92,7 +92,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         setContent {
             val settingsStore = remember {
-                RecordingSettingsStore(File(filesDir, RecordingSettingsStore.CONFIG_FILE_NAME))
+                AndroidKeystoreSecretProtector.openSettingsStore(this@MainActivity)
             }
             var appConfig by remember { mutableStateOf(settingsStore.load()) }
             val currentTheme = AimUiTheme.fromKey(appConfig.uiTheme)

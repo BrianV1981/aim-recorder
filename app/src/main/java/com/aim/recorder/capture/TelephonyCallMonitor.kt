@@ -12,8 +12,7 @@ import android.telephony.TelephonyManager
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
-import com.aim.recorder.storage.RecordingSettingsStore
-import java.io.File
+import com.aim.recorder.security.AndroidKeystoreSecretProtector
 
 /**
  * Monitors cellular call state transitions using TelephonyCallback (API 31+) with
@@ -24,9 +23,7 @@ class TelephonyCallMonitor(private val context: Context) {
 
     private val appContext = context.applicationContext
     private val transitionMachine = CallStateTransitionMachine()
-    private val settingsStore = RecordingSettingsStore(
-        File(appContext.filesDir, RecordingSettingsStore.CONFIG_FILE_NAME)
-    )
+    private val settingsStore = AndroidKeystoreSecretProtector.openSettingsStore(appContext)
 
     private var telephonyManager: TelephonyManager? = null
     private var modernCallback: Any? = null

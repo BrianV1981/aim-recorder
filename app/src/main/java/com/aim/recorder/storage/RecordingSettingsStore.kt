@@ -8,6 +8,8 @@ import com.aim.recorder.capture.ShakeSensitivity
 import com.aim.recorder.dsp.DspConfig
 import com.aim.recorder.dsp.PreRollRingBuffer
 import com.aim.recorder.dsp.SilenceSkipVadConfig
+import com.aim.recorder.security.NoOpSecretProtector
+import com.aim.recorder.security.SecretProtector
 import com.aim.recorder.security.SyncDestinationType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -154,23 +156,59 @@ data class RecorderAppConfig(
 
 /**
  * Pure-JVM atomic JSON configuration store for A.I.M. Recorder preferences.
+ *
+ * When a non-passthrough [SecretProtector] (such as Android Keystore AES-256-GCM) is provided,
+ * sensitive sync credentials (`standalone_sync_secret` and `standalone_sync_passphrase`) are
+ * encrypted at rest under `aimks1:` envelopes and any legacy plaintext fields on disk are
+ * transparently migrated on first load.
  */
-class RecordingSettingsStore(private val configFile: File) {
+class RecordingSettingsStore(
+    private val configFile: File,
+    private val secretProtector: SecretProtector = NoOpSecretProtector
+) {
 
     fun load(): RecorderAppConfig {
         if (!configFile.exists()) return RecorderAppConfig()
-        return runCatching {
+        val raw = runCatching {
             json.decodeFromString(RecorderAppConfig.serializer(), configFile.readText(StandardCharsets.UTF_8))
         }.getOrDefault(RecorderAppConfig())
+
+        if (secretProtector === NoOpSecretProtector) {
+            return raw
+        }
+
+        val needsMigration =
+            (raw.standaloneSyncSecret.isNotEmpty() && !SecretProtector.isProtectedValue(raw.standaloneSyncSecret)) ||
+                (raw.standaloneSyncPassphrase.isNotEmpty() && !SecretProtector.isProtectedValue(raw.standaloneSyncPassphrase))
+
+        val unsealedSecret = runCatching { secretProtector.unprotect(raw.standaloneSyncSecret) }.getOrDefault("")
+        val unsealedPassphrase = runCatching { secretProtector.unprotect(raw.standaloneSyncPassphrase) }.getOrDefault("")
+        val resolved = raw.copy(
+            standaloneSyncSecret = unsealedSecret,
+            standaloneSyncPassphrase = unsealedPassphrase
+        )
+
+        if (needsMigration) {
+            runCatching { save(resolved) }
+        }
+        return resolved
     }
 
     fun save(config: RecorderAppConfig) {
+        val diskConfig = if (secretProtector === NoOpSecretProtector) {
+            config
+        } else {
+            config.copy(
+                standaloneSyncSecret = secretProtector.protect(config.standaloneSyncSecret),
+                standaloneSyncPassphrase = secretProtector.protect(config.standaloneSyncPassphrase)
+            )
+        }
         val parent = configFile.parentFile
         if (parent != null && !parent.exists()) {
             parent.mkdirs()
         }
         val tmp = File(parent ?: File("."), "${configFile.name}.tmp")
-        tmp.writeText(json.encodeToString(config), StandardCharsets.UTF_8)
+        tmp.writeText(json.encodeToString(diskConfig), StandardCharsets.UTF_8)
         if (configFile.exists() && !tmp.renameTo(configFile)) {
             if (!configFile.delete() || !tmp.renameTo(configFile)) {
                 tmp.copyTo(configFile, overwrite = true)

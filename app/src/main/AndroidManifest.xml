@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Strictly sovereign permissions: zero ads, zero Play Services, zero billing. -->
+    <!-- Opt-in network socket access strictly for standalone WebDAV/S3 export & one-shot reverse Geocoder (zero telemetry). -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />

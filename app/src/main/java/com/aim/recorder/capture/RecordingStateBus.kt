@@ -37,7 +37,10 @@ data class RecordingTelemetryState(
     val isTelephonyMonitorArmed: Boolean = false,
     val activeVoipPackage: String? = null,
     val lastCompletedSummary: String? = null,
-    val lastError: String? = null
+    val lastError: String? = null,
+    val isStandaloneSyncRunning: Boolean = false,
+    val lastStandaloneSyncSummary: String? = null,
+    val lastStandaloneSyncError: String? = null
 ) {
     companion object {
         const val WAVEFORM_BAR_COUNT = 28
@@ -241,6 +244,26 @@ object RecordingStateBus {
                 bookmarks = emptyList(),
                 lastCompletedSummary = summary ?: it.lastCompletedSummary,
                 lastError = error
+            )
+        }
+    }
+
+    fun onStandaloneSyncStarted(statusLabel: String) {
+        _state.update {
+            it.copy(
+                isStandaloneSyncRunning = true,
+                lastStandaloneSyncSummary = statusLabel,
+                lastStandaloneSyncError = null
+            )
+        }
+    }
+
+    fun onStandaloneSyncResult(success: Boolean, message: String) {
+        _state.update {
+            it.copy(
+                isStandaloneSyncRunning = false,
+                lastStandaloneSyncSummary = if (success) message else it.lastStandaloneSyncSummary,
+                lastStandaloneSyncError = if (success) null else message
             )
         }
     }
