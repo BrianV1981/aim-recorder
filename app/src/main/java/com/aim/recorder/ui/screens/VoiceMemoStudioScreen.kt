@@ -54,6 +54,7 @@ import com.aim.recorder.capture.RecordingSourceType
 import com.aim.recorder.capture.RecordingTelemetryState
 import com.aim.recorder.codec.StudioEditEngine
 import com.aim.recorder.dsp.PreRollRingBuffer
+import com.aim.recorder.security.VaultFilterPolicy
 import com.aim.recorder.storage.AudioCodecProfile
 import com.aim.recorder.storage.BookmarkPhotoHelper
 import com.aim.recorder.storage.RecordedEntry
@@ -90,9 +91,12 @@ fun VoiceMemoStudioScreen(
     appConfig: RecorderAppConfig,
     storagePath: String,
     recordings: List<RecordedEntry>,
+    vaultUnlocked: Boolean = false,
     initialEditPath: String? = null,
     onClearInitialEditPath: () -> Unit = {},
     onRecordingListChanged: () -> Unit = {},
+    onExternalFlowLaunched: () -> Unit = {},
+    onExternalFlowFinished: () -> Unit = {},
     hasMicPermission: Boolean,
     onRequestMicPermission: () -> Unit
 ) {
@@ -114,10 +118,27 @@ fun VoiceMemoStudioScreen(
     var editStatusMsg by remember { mutableStateOf<String?>(null) }
     var editStatusError by remember { mutableStateOf(false) }
 
-    LaunchedEffect(initialEditPath) {
+    LaunchedEffect(recordings, vaultUnlocked) {
+        val sanitized = VaultFilterPolicy.sanitizeStudioSelections(
+            visibleEntries = recordings,
+            selectedClipPath = selectedClipPath,
+            spliceQueuePaths = spliceQueuePaths
+        )
+        if (sanitized.selectedClipPath != selectedClipPath) {
+            selectedClipPath = sanitized.selectedClipPath
+        }
+        if (sanitized.spliceQueuePaths != spliceQueuePaths) {
+            spliceQueuePaths = sanitized.spliceQueuePaths
+        }
+    }
+
+    LaunchedEffect(initialEditPath, recordings) {
         if (!initialEditPath.isNullOrBlank()) {
-            selectedClipPath = initialEditPath
-            editorMode = StudioEditorMode.TRIM
+            val isVisible = recordings.any { it.audioFile.absolutePath == initialEditPath }
+            if (isVisible) {
+                selectedClipPath = initialEditPath
+                editorMode = StudioEditorMode.TRIM
+            }
             onClearInitialEditPath()
         }
     }
@@ -137,6 +158,7 @@ fun VoiceMemoStudioScreen(
     val takeLiveEvidencePhoto = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
+        onExternalFlowFinished()
         val file = pendingCaptureFile
         pendingCaptureFile = null
         if (success && file != null && file.exists()) {
@@ -403,7 +425,10 @@ fun VoiceMemoStudioScreen(
                             runCatching {
                                 val pending = BookmarkPhotoHelper.createPendingCapture(context)
                                 pendingCaptureFile = pending.file
+                                onExternalFlowLaunched()
                                 takeLiveEvidencePhoto.launch(pending.contentUri)
+                            }.onFailure {
+                                onExternalFlowFinished()
                             }
                         }
                     )

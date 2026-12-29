@@ -99,6 +99,8 @@ fun RecordingsFeedScreen(
     onRequestUnlockVault: () -> Unit = {},
     onLockVault: () -> Unit = {},
     onEditInStudio: (RecordedEntry) -> Unit = {},
+    onExternalFlowLaunched: () -> Unit = {},
+    onExternalFlowFinished: () -> Unit = {},
     onRefresh: () -> Unit
 ) {
     val tokens = LocalAimTokens.current
@@ -267,6 +269,7 @@ fun RecordingsFeedScreen(
     val takeFeedPhotoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
+        onExternalFlowFinished()
         val file = pendingPhotoCaptureFile
         val entry = pendingPhotoTargetEntry
         pendingPhotoCaptureFile = null
@@ -290,6 +293,7 @@ fun RecordingsFeedScreen(
     val pickFeedPhotoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
+        onExternalFlowFinished()
         val entry = pendingPhotoTargetEntry
         if (uri != null && entry != null) {
             val bytes = BookmarkPhotoHelper.compressUriToJpegBytes(context, uri)
@@ -446,7 +450,10 @@ fun RecordingsFeedScreen(
                                         pendingPhotoTargetIndex = editingBookmarkIndex
                                         pendingPhotoTargetOffsetMs = editingOffsetDraftMs
                                         pendingPhotoCaptureFile = pending.file
+                                        onExternalFlowLaunched()
                                         takeFeedPhotoLauncher.launch(pending.contentUri)
+                                    }.onFailure {
+                                        onExternalFlowFinished()
                                     }
                                 }
                             )
@@ -461,6 +468,7 @@ fun RecordingsFeedScreen(
                                     pendingPhotoTargetEntry = activeEntry
                                     pendingPhotoTargetIndex = editingBookmarkIndex
                                     pendingPhotoTargetOffsetMs = editingOffsetDraftMs
+                                    onExternalFlowLaunched()
                                     pickFeedPhotoLauncher.launch("image/*")
                                 }
                             )
@@ -781,7 +789,10 @@ fun RecordingsFeedScreen(
                                         pendingPhotoTargetIndex = -1
                                         pendingPhotoTargetOffsetMs = if (isThisLoaded) currentPosMs.toLong() else 0L
                                         pendingPhotoCaptureFile = pending.file
+                                        onExternalFlowLaunched()
                                         takeFeedPhotoLauncher.launch(pending.contentUri)
+                                    }.onFailure {
+                                        onExternalFlowFinished()
                                     }
                                 }
                             )

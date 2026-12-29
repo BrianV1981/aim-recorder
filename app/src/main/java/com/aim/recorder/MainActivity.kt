@@ -62,6 +62,7 @@ import com.aim.recorder.capture.CaptureStatus
 import com.aim.recorder.capture.RecordingStateBus
 import com.aim.recorder.security.AndroidKeystoreSecretProtector
 import com.aim.recorder.security.BiometricVaultController
+import com.aim.recorder.security.VaultFilterPolicy
 import com.aim.recorder.storage.RecordedEntry
 import com.aim.recorder.storage.RecorderAppConfig
 import com.aim.recorder.storage.RecordingStorageManager
@@ -176,6 +177,7 @@ private fun AimRecorderAppShell(
     var tabPressTick by remember { mutableIntStateOf(0) }
     var appUnlocked by remember { mutableStateOf(!appConfig.appBiometricLockEnabled) }
     var vaultUnlocked by remember { mutableStateOf(false) }
+    var inFlightExternalFlow by remember { mutableStateOf(false) }
     var lockError by remember { mutableStateOf<String?>(null) }
     var readiness by remember {
         mutableStateOf(inspectHandsetReadiness(context, telemetry.isAccessibilityServiceConnected))
@@ -185,15 +187,20 @@ private fun AimRecorderAppShell(
     val hostActivity = context as? FragmentActivity
     val requestBiometricUnlock: (String, String, () -> Unit) -> Unit = { title, subtitle, onOk ->
         if (hostActivity != null && BiometricVaultController.canAuthenticate(hostActivity)) {
+            inFlightExternalFlow = true
             BiometricVaultController.authenticate(
                 activity = hostActivity,
                 title = title,
                 subtitle = subtitle,
                 onSuccess = {
+                    inFlightExternalFlow = false
                     lockError = null
                     onOk()
                 },
-                onError = { msg -> lockError = msg }
+                onError = { msg ->
+                    inFlightExternalFlow = false
+                    lockError = msg
+                }
             )
         } else {
             // If handset has no screen lock configured, never trap the user out.
@@ -205,6 +212,12 @@ private fun AimRecorderAppShell(
     LaunchedEffect(appConfig.appBiometricLockEnabled) {
         if (!appConfig.appBiometricLockEnabled) {
             appUnlocked = true
+        }
+    }
+
+    LaunchedEffect(vaultUnlocked) {
+        if (!vaultUnlocked) {
+            studioEditTargetPath = null
         }
     }
 
@@ -223,10 +236,30 @@ private fun AimRecorderAppShell(
         recordings = RecordingStorageManager(File(readiness.storagePathLabel)).listRecordings(limit = 100)
     }
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, hostActivity, appConfig.appBiometricLockEnabled) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                refreshTick++
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    inFlightExternalFlow = false
+                    refreshTick++
+                }
+
+                Lifecycle.Event.ON_STOP -> {
+                    val changingConfigs = hostActivity?.isChangingConfigurations == true
+                    if (VaultFilterPolicy.shouldRelockOnStop(
+                            isChangingConfigurations = changingConfigs,
+                            hasInFlightExternalFlow = inFlightExternalFlow
+                        )
+                    ) {
+                        vaultUnlocked = false
+                        studioEditTargetPath = null
+                        if (appConfig.appBiometricLockEnabled) {
+                            appUnlocked = false
+                        }
+                    }
+                }
+
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -236,6 +269,7 @@ private fun AimRecorderAppShell(
     val runtimePermissionsLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) {
+        inFlightExternalFlow = false
         refreshTick++
     }
 
@@ -252,6 +286,9 @@ private fun AimRecorderAppShell(
     }
 
     val isCaptureBusy = telemetry.status != CaptureStatus.IDLE
+    val studioVisibleRecordings = remember(recordings, vaultUnlocked) {
+        VaultFilterPolicy.filterVisibleEntries(recordings, vaultUnlocked)
+    }
 
     CompositionLocalProvider(
         LocalMatrixScramblePulse provides { globalScrambleTick++ },
@@ -433,11 +470,16 @@ private fun AimRecorderAppShell(
                                     { vaultUnlocked = true }
                                 )
                             },
-                            onLockVault = { vaultUnlocked = false },
+                            onLockVault = {
+                                vaultUnlocked = false
+                                studioEditTargetPath = null
+                            },
                             onEditInStudio = { entry ->
                                 studioEditTargetPath = entry.audioFile.absolutePath
                                 currentTab = RecorderTab.STUDIO
                             },
+                            onExternalFlowLaunched = { inFlightExternalFlow = true },
+                            onExternalFlowFinished = { inFlightExternalFlow = false },
                             onRefresh = { refreshTick++ }
                         )
 
@@ -445,12 +487,16 @@ private fun AimRecorderAppShell(
                             telemetry = telemetry,
                             appConfig = appConfig,
                             storagePath = readiness.storagePathLabel,
-                            recordings = recordings,
+                            recordings = studioVisibleRecordings,
+                            vaultUnlocked = vaultUnlocked,
                             initialEditPath = studioEditTargetPath,
                             onClearInitialEditPath = { studioEditTargetPath = null },
                             onRecordingListChanged = { refreshTick++ },
+                            onExternalFlowLaunched = { inFlightExternalFlow = true },
+                            onExternalFlowFinished = { inFlightExternalFlow = false },
                             hasMicPermission = readiness.hasMicPermission,
                             onRequestMicPermission = {
+                                inFlightExternalFlow = true
                                 runtimePermissionsLauncher.launch(requiredRuntimePermissions)
                             }
                         )
@@ -460,6 +506,7 @@ private fun AimRecorderAppShell(
                             appConfig = appConfig,
                             isCaptureBusy = isCaptureBusy,
                             onRequestRuntimePermissions = {
+                                inFlightExternalFlow = true
                                 runtimePermissionsLauncher.launch(requiredRuntimePermissions)
                             },
                             onApplyProfile = onConfigChanged

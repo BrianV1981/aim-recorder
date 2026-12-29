@@ -37,7 +37,7 @@ object WearSidecarMerger {
         }
 
         // Strict SHA-256 deduplication so retried watch transfers never duplicate files on phone.
-        val existingEntries = storageManager.listRecordings(limit = 5_000)
+        val existingEntries = storageManager.listRecordings(limit = Int.MAX_VALUE)
         val duplicateEntry = existingEntries.firstOrNull { entry ->
             entry.metadata?.sha256.equals(actualSha, ignoreCase = true)
         }

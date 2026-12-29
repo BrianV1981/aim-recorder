@@ -22,6 +22,7 @@ class AutomationIntentReceiver : BroadcastReceiver() {
             put(AutomationIntentContract.EXTRA_LABEL, intent.getStringExtra(AutomationIntentContract.EXTRA_LABEL))
             put(AutomationIntentContract.EXTRA_MEMO_SLUG, intent.getStringExtra(AutomationIntentContract.EXTRA_MEMO_SLUG))
             put(AutomationIntentContract.EXTRA_TITLE, intent.getStringExtra(AutomationIntentContract.EXTRA_TITLE))
+            put(AutomationIntentContract.EXTRA_TOKEN, intent.getStringExtra(AutomationIntentContract.EXTRA_TOKEN))
             val durationInt = intent.getIntExtra(AutomationIntentContract.EXTRA_DURATION_SEC, -1)
             val durationExtra = if (durationInt > 0) {
                 durationInt.toString()
@@ -34,7 +35,8 @@ class AutomationIntentReceiver : BroadcastReceiver() {
         val command = AutomationIntentContract.parse(
             action = action,
             extras = extrasMap,
-            automationApiEnabled = config.automationApiEnabled
+            automationApiEnabled = config.automationApiEnabled,
+            requiredToken = config.automationApiToken
         )
 
         when (command) {

@@ -54,7 +54,8 @@ data class RecorderAppConfig(
     @SerialName("pre_roll_duration_sec") val preRollDurationSec: Int = PreRollRingBuffer.DEFAULT_DURATION_SECONDS,
     @SerialName("shake_to_mark_enabled") val shakeToMarkEnabled: Boolean = true,
     @SerialName("shake_sensitivity") val shakeSensitivity: String = ShakeSensitivity.BALANCED.key,
-    @SerialName("automation_api_enabled") val automationApiEnabled: Boolean = true,
+    @SerialName("automation_api_enabled") val automationApiEnabled: Boolean = false,
+    @SerialName("automation_api_token") val automationApiToken: String = "",
     @SerialName("opt_in_geotagging") val optInGeotagging: Boolean = false,
     @SerialName("silence_skip_enabled") val silenceSkipEnabled: Boolean = false,
     @SerialName("silence_threshold_db") val silenceThresholdDb: Int = SilenceSkipVadConfig.DEFAULT_THRESHOLD_DB.toInt(),
@@ -179,13 +180,16 @@ class RecordingSettingsStore(
 
         val needsMigration =
             (raw.standaloneSyncSecret.isNotEmpty() && !SecretProtector.isProtectedValue(raw.standaloneSyncSecret)) ||
-                (raw.standaloneSyncPassphrase.isNotEmpty() && !SecretProtector.isProtectedValue(raw.standaloneSyncPassphrase))
+                (raw.standaloneSyncPassphrase.isNotEmpty() && !SecretProtector.isProtectedValue(raw.standaloneSyncPassphrase)) ||
+                (raw.automationApiToken.isNotEmpty() && !SecretProtector.isProtectedValue(raw.automationApiToken))
 
         val unsealedSecret = runCatching { secretProtector.unprotect(raw.standaloneSyncSecret) }.getOrDefault("")
         val unsealedPassphrase = runCatching { secretProtector.unprotect(raw.standaloneSyncPassphrase) }.getOrDefault("")
+        val unsealedAutoToken = runCatching { secretProtector.unprotect(raw.automationApiToken) }.getOrDefault("")
         val resolved = raw.copy(
             standaloneSyncSecret = unsealedSecret,
-            standaloneSyncPassphrase = unsealedPassphrase
+            standaloneSyncPassphrase = unsealedPassphrase,
+            automationApiToken = unsealedAutoToken
         )
 
         if (needsMigration) {
@@ -200,7 +204,8 @@ class RecordingSettingsStore(
         } else {
             config.copy(
                 standaloneSyncSecret = secretProtector.protect(config.standaloneSyncSecret),
-                standaloneSyncPassphrase = secretProtector.protect(config.standaloneSyncPassphrase)
+                standaloneSyncPassphrase = secretProtector.protect(config.standaloneSyncPassphrase),
+                automationApiToken = secretProtector.protect(config.automationApiToken)
             )
         }
         val parent = configFile.parentFile

@@ -156,13 +156,15 @@ class RecordingStorageManager(
 
         val startedIso = SidecarStorageContract.formatUtcIsoTimestamp(request.startedAtEpochMs)
         val provenanceSeal = if (request.enableProvenanceChain) {
-            val existing = listRecordings(limit = 10_000)
+            val existing = listRecordings(limit = Int.MAX_VALUE)
                 .filter { it.audioFile.absolutePath != encoded.file.absolutePath }
+            val tombstones = ProvenanceChainLedger.readTombstones(storageDir)
             ProvenanceChainLedger.nextSeal(
                 existingEntries = existing,
                 audioSha256 = encoded.sha256,
                 startedAtIso = startedIso,
-                durationMs = encoded.durationMs
+                durationMs = encoded.durationMs,
+                existingTombstones = tombstones
             )
         } else {
             null
@@ -276,8 +278,15 @@ class RecordingStorageManager(
     /**
      * Explicit user-confirmed deletion of a single recording, its .props JSON sidecar,
      * and any linked .props/media evidence photo attachments. Never invoked automatically.
+     *
+     * When the deleted recording carried a ProvenanceChainLedger seal, records an append-only
+     * signed deletion tombstone in `.props/.chain_tombstones.json` before unlinking files so
+     * integrity verification distinguishes authorized user deletions from unauthorized tampering.
      */
     fun deleteRecordingExplicitly(entry: RecordedEntry): Boolean {
+        if (entry.metadata?.provenance != null) {
+            runCatching { ProvenanceChainLedger.recordExplicitDeletion(storageDir, entry) }
+        }
         entry.metadata?.bookmarks?.forEach { mark ->
             val mediaFile = SidecarStorageContract.resolveAttachmentFile(entry.audioFile, mark.attachment)
             if (mediaFile != null && mediaFile.exists() && mediaFile.isFile) {

@@ -329,10 +329,21 @@ private fun CaptureSettingsTab(
         Spacer(modifier = Modifier.height(8.dp))
         SettingSwitchRow(
             title = "Public Automation Intent API",
-            subtitle = "Accept Tasker, MacroDroid, Bluetooth-button & Android Auto broadcast triggers",
+            subtitle = "Opt-in Tasker, MacroDroid, Bluetooth-button & Android Auto broadcast triggers",
             checked = appConfig.automationApiEnabled,
             onCheckedChange = { onConfigChanged(appConfig.copy(automationApiEnabled = it)) }
         )
+        if (appConfig.automationApiEnabled) {
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = appConfig.automationApiToken,
+                onValueChange = { onConfigChanged(appConfig.copy(automationApiToken = it)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                label = { Text("Optional Shared Token (--es token ...)") }
+            )
+        }
         SettingSwitchRow(
             title = "Wear OS Companion Bridge (Galaxy / Pixel Watch)",
             subtitle = "100% FOSS Bluetooth RFCOMM sync for offline wrist memos & live call wrist remote",
@@ -674,8 +685,10 @@ private fun VaultAndRulesSettingsTab(
                 verifyingChain = true
                 scope.launch {
                     val report = withContext(Dispatchers.IO) {
-                        val entries = RecordingStorageManager(File(storagePath)).listRecordings(limit = 5_000)
-                        ProvenanceChainLedger.verifyChain(entries, verifyAudioFileBytes = true)
+                        ProvenanceChainLedger.verifyStorage(
+                            storageManager = RecordingStorageManager(File(storagePath)),
+                            verifyAudioFileBytes = true
+                        )
                     }
                     chainReport = report
                     verifyingChain = false
@@ -685,7 +698,11 @@ private fun VaultAndRulesSettingsTab(
         chainReport?.let { rep ->
             Spacer(modifier = Modifier.height(8.dp))
             val statusText = if (rep.isIntact) {
-                "INTACT · ${rep.validCount}/${rep.sealedCount} sealed verified (${rep.unsealedCount} pre-v0.6)"
+                if (rep.deletedCount > 0) {
+                    "INTACT · ${rep.validCount}/${rep.sealedCount} verified · ${rep.deletedCount} deleted"
+                } else {
+                    "INTACT · ${rep.validCount}/${rep.sealedCount} sealed verified (${rep.unsealedCount} pre-v0.6)"
+                }
             } else {
                 "ALERT · ${rep.tamperedAudioFiles.size} tampered audio · ${rep.brokenChainLinks.size} broken links"
             }

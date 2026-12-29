@@ -1,7 +1,6 @@
 package com.aim.recorder.codec
 
 import android.content.Context
-import com.aim.recorder.capture.CallDirection
 import com.aim.recorder.capture.RecordingSourceType
 import com.aim.recorder.dsp.AudioClipEditor
 import com.aim.recorder.security.StandaloneSyncCoordinator
@@ -11,7 +10,6 @@ import com.aim.recorder.storage.AudioCodecProfile
 import com.aim.recorder.storage.RecordedEntry
 import com.aim.recorder.storage.RecorderAppConfig
 import com.aim.recorder.storage.RecordingBookmark
-import com.aim.recorder.storage.RecordingFinalizationRequest
 import com.aim.recorder.storage.RecordingStorageManager
 import java.io.File
 
@@ -56,6 +54,7 @@ object StudioEditEngine {
             encodeAndFinalizeDerived(
                 context = context,
                 storageManager = storageManager,
+                sourceEntries = listOf(entry),
                 samples = edited,
                 sampleRateHz = decoded.sampleRateHz,
                 slug = slug,
@@ -93,6 +92,7 @@ object StudioEditEngine {
             encodeAndFinalizeDerived(
                 context = context,
                 storageManager = storageManager,
+                sourceEntries = listOf(entry),
                 samples = edited,
                 sampleRateHz = decoded.sampleRateHz,
                 slug = slug,
@@ -136,6 +136,7 @@ object StudioEditEngine {
             encodeAndFinalizeDerived(
                 context = context,
                 storageManager = storageManager,
+                sourceEntries = entries,
                 samples = spliced,
                 sampleRateHz = targetRate,
                 slug = slug,
@@ -152,6 +153,7 @@ object StudioEditEngine {
     private fun encodeAndFinalizeDerived(
         context: Context,
         storageManager: RecordingStorageManager,
+        sourceEntries: List<RecordedEntry>,
         samples: ShortArray,
         sampleRateHz: Int,
         slug: String,
@@ -196,12 +198,9 @@ object StudioEditEngine {
 
         val finalized = storageManager.finalizeRecording(
             encoded = encoded,
-            request = RecordingFinalizationRequest(
-                sourceType = RecordingSourceType.VOICE_MEMO,
-                direction = CallDirection.UNKNOWN,
+            request = VaultFilterPolicy.buildStudioDerivedFinalizationRequest(
+                sourceEntries = sourceEntries,
                 startedAtEpochMs = nowMs,
-                audioSourceUsed = "STUDIO_CLIP_EDITOR",
-                dspAgcDb = 0,
                 enableProvenanceChain = config.provenanceChainEnabled,
                 derivedFromSha256 = derivedFromSha256,
                 bookmarks = bookmarks,
