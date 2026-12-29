@@ -44,7 +44,8 @@ data class RecorderAppConfig(
     @SerialName("enable_high_pass") val enableHighPass: Boolean = true,
     @SerialName("enable_agc") val enableAgc: Boolean = true,
     @SerialName("agc_max_gain_db") val agcMaxGainDb: Int = 14,
-    @SerialName("call_agc_max_gain_db") val callAgcMaxGainDb: Int = 28,
+    @SerialName("call_agc_max_gain_db") val callAgcMaxGainDb: Int = 34,
+    @SerialName("call_agc_profile_version") val callAgcProfileVersion: Int = 2,
     @SerialName("enable_limiter") val enableLimiter: Boolean = true,
     @SerialName("min_duration_ms") val minDurationMs: Long = 3_000L,
     @SerialName("record_unknown_numbers") val recordUnknownNumbers: Boolean = true,
@@ -94,7 +95,7 @@ data class RecorderAppConfig(
     fun effectiveAgcMaxGainDb(sourceType: RecordingSourceType): Int {
         return when (sourceType) {
             RecordingSourceType.CELLULAR,
-            RecordingSourceType.VOIP -> callAgcMaxGainDb.coerceIn(14, 34)
+            RecordingSourceType.VOIP -> callAgcMaxGainDb.coerceIn(14, 38)
 
             RecordingSourceType.VOICE_MEMO -> agcMaxGainDb.coerceIn(6, 20)
         }
@@ -112,10 +113,15 @@ data class RecorderAppConfig(
                 highPassCutoffHz = 80.0,
                 enableAgc = enableAgc,
                 agcTargetRmsDb = -18f,
-                agcMaxGainDb = callAgcMaxGainDb.coerceIn(14, 34).toFloat(),
-                agcNoiseGateDb = -64f,
-                agcAttackMs = 3f,
-                agcReleaseMs = 180f,
+                agcMaxGainDb = callAgcMaxGainDb.coerceIn(14, 38).toFloat(),
+                agcNoiseGateDb = -68f,
+                agcNoiseGateCloseDb = -75f,
+                agcGateFloorGainDb = 12f,
+                agcGateHoldMs = 350f,
+                agcGateReleaseMs = 260f,
+                agcAttackMs = 12f,
+                agcReleaseMs = 280f,
+                agcRmsWindowMs = 45f,
                 enableLimiter = enableLimiter,
                 limiterThreshold = 0.72f,
                 limiterCeiling = 0.89f
@@ -170,15 +176,31 @@ class RecordingSettingsStore(
 
     fun load(): RecorderAppConfig {
         if (!configFile.exists()) return RecorderAppConfig()
-        val raw = runCatching {
-            json.decodeFromString(RecorderAppConfig.serializer(), configFile.readText(StandardCharsets.UTF_8))
+        val rawText = runCatching { configFile.readText(StandardCharsets.UTF_8) }.getOrNull()
+            ?: return RecorderAppConfig()
+        val decoded = runCatching {
+            json.decodeFromString(RecorderAppConfig.serializer(), rawText)
         }.getOrDefault(RecorderAppConfig())
 
+        val lacksCallAgcV2Key = !rawText.contains("\"call_agc_profile_version\"")
+        val needsCallAgcMigration = lacksCallAgcV2Key || decoded.callAgcProfileVersion < 2
+        val raw = if (needsCallAgcMigration) {
+            decoded.copy(
+                callAgcMaxGainDb = if (decoded.callAgcMaxGainDb == 28) 34 else decoded.callAgcMaxGainDb,
+                callAgcProfileVersion = 2
+            )
+        } else {
+            decoded
+        }
+
         if (secretProtector === NoOpSecretProtector) {
+            if (needsCallAgcMigration) {
+                runCatching { save(raw) }
+            }
             return raw
         }
 
-        val needsMigration =
+        val needsSecretMigration =
             (raw.standaloneSyncSecret.isNotEmpty() && !SecretProtector.isProtectedValue(raw.standaloneSyncSecret)) ||
                 (raw.standaloneSyncPassphrase.isNotEmpty() && !SecretProtector.isProtectedValue(raw.standaloneSyncPassphrase)) ||
                 (raw.automationApiToken.isNotEmpty() && !SecretProtector.isProtectedValue(raw.automationApiToken))
@@ -192,7 +214,7 @@ class RecordingSettingsStore(
             automationApiToken = unsealedAutoToken
         )
 
-        if (needsMigration) {
+        if (needsCallAgcMigration || needsSecretMigration) {
             runCatching { save(resolved) }
         }
         return resolved

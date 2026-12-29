@@ -2,9 +2,12 @@ package com.aim.recorder.dsp
 
 import com.aim.recorder.capture.RecordingSourceType
 import com.aim.recorder.storage.RecorderAppConfig
+import com.aim.recorder.storage.RecordingSettingsStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.pow
@@ -111,16 +114,19 @@ class AudioDspPipelineTest {
     }
 
     @Test
-    fun cellularCallProfileLiftsMinus45DbSpeechToMinus18LufsTargetWithoutHardClipping() {
+    fun cellularCallProfileLiftsSpeechAndEliminatesSyllableDipPumpingWithoutHardClipping() {
         val config = RecorderAppConfig()
         val callDsp = config.toDspConfig(RecordingSourceType.CELLULAR, sampleRateHz = 32_000)
-        assertEquals(28f, callDsp.agcMaxGainDb, 0.01f)
-        assertEquals(-64f, callDsp.agcNoiseGateDb, 0.01f)
+        assertEquals(34f, callDsp.agcMaxGainDb, 0.01f)
+        assertEquals(-68f, callDsp.agcNoiseGateDb, 0.01f)
+        assertEquals(-75f, callDsp.agcNoiseGateCloseDb, 0.01f)
+        assertEquals(12f, callDsp.agcGateFloorGainDb, 0.01f)
+        assertEquals(350f, callDsp.agcGateHoldMs, 0.01f)
         assertEquals(-18f, callDsp.agcTargetRmsDb, 0.01f)
 
         val pipeline = AudioDspPipeline(callDsp)
 
-        // Simulate raw -45 dBFS Galaxy S23 cellular call speech (matches field A/B -43.4 / -47.3 dB)
+        // 1) Normal -45 dBFS speech converges cleanly to -18 dBFS target
         var lastMetrics: DspFrameMetrics? = null
         for (chunk in 0 until 15) {
             val frame = sinePcm16(rmsDb = -45.0, freqHz = 700.0, sampleCount = 3_200)
@@ -131,9 +137,24 @@ class AudioDspPipelineTest {
             "Expected cellular output RMS near -18 dBFS (-21..-16 dB), was ${boosted.outputRmsDb} dBFS",
             boosted.outputRmsDb in -21.0f..-16.0f
         )
-        assertTrue("Expected AGC gain >= 24 dB, was ${boosted.appliedAgcGainDb} dB", boosted.appliedAgcGainDb >= 24f)
+        assertTrue("Expected AGC gain >= 25 dB, was ${boosted.appliedAgcGainDb} dB", boosted.appliedAgcGainDb >= 25f)
 
-        // Sudden loud near-end voice (-6 dBFS) must be bounded cleanly below -0.9 dBFS ceiling
+        // 2) Simulate stationary Galaxy S23 MODE_IN_CALL speech alternating between -58 dBFS vowels
+        // and -70 dBFS soft syllables every 100 ms: gain must stay locked near +34 dB with zero gate slam.
+        pipeline.reset()
+        for (chunk in 0 until 12) {
+            pipeline.processPcm16InPlace(sinePcm16(rmsDb = -58.0, freqHz = 520.0, sampleCount = 3_200))
+        }
+        for (syllable in 0 until 8) {
+            val inDb = if (syllable % 2 == 0) -70.0 else -59.0
+            val m = pipeline.processPcm16InPlace(sinePcm16(rmsDb = inDb, freqHz = 520.0, sampleCount = 3_200))
+            assertTrue(
+                "Syllable $syllable ($inDb dBFS) must not slam off AGC boost; gain was ${m.appliedAgcGainDb} dB, out=${m.outputRmsDb} dBFS",
+                m.appliedAgcGainDb >= 31.0f && m.outputRmsDb >= -39.5f
+            )
+        }
+
+        // 3) Sudden loud near-end voice (-6 dBFS) must be bounded cleanly below -0.9 dBFS ceiling
         val loudNearEnd = sinePcm16(rmsDb = -6.0, freqHz = 500.0, sampleCount = 3_200)
         val (processedNearEnd, _) = pipeline.processPcm16(loudNearEnd)
         val maxAbs = processedNearEnd.maxOf { abs(it.toInt()) }
@@ -142,18 +163,59 @@ class AudioDspPipelineTest {
     }
 
     @Test
-    fun cellularCallProfileGatesSilenceBelowMinus64DbAndPreservesMemoProfile() {
+    fun cellularCallProfileHoldsHardwareSilenceAtRestingFloorAndPreservesMemoProfile() {
         val config = RecorderAppConfig()
         val memoDsp = config.toDspConfig(RecordingSourceType.VOICE_MEMO, sampleRateHz = 32_000)
         assertEquals(14f, memoDsp.agcMaxGainDb, 0.01f)
         assertEquals(-48f, memoDsp.agcNoiseGateDb, 0.01f)
+        assertEquals(0f, memoDsp.agcGateFloorGainDb, 0.01f)
+        assertEquals(0f, memoDsp.agcGateHoldMs, 0.01f)
 
+        // Galaxy S23 MODE_IN_CALL true hardware silence floor (~ -82 dBFS) must stay at +12 dB resting floor (~ -70 dBFS out)
         val callPipeline = AudioDspPipeline(config.toDspConfig(RecordingSourceType.CELLULAR, sampleRateHz = 32_000))
         var metrics: DspFrameMetrics? = null
         for (chunk in 0 until 10) {
-            val floorNoise = sinePcm16(rmsDb = -72.0, freqHz = 400.0, sampleCount = 3_200)
+            val floorNoise = sinePcm16(rmsDb = -82.0, freqHz = 400.0, sampleCount = 3_200)
             metrics = callPipeline.processPcm16InPlace(floorNoise)
         }
-        assertTrue("Silence below -64 dB must stay ungated (< 1 dB gain), was ${metrics!!.appliedAgcGainDb}", metrics.appliedAgcGainDb < 1f)
+        val m = metrics!!
+        assertEquals(12f, m.appliedAgcGainDb, 0.5f)
+        assertTrue("Hardware silence output must remain quiet (<= -67 dBFS), was ${m.outputRmsDb}", m.outputRmsDb <= -67f)
+    }
+
+    @Test
+    fun legacyCallAgcDefault28DbAutoMigratesTo34DbWhilePreservingCustomOverrides() {
+        val tempDir = Files.createTempDirectory("aim_call_agc_mig").toFile()
+        try {
+            val legacyDefaultFile = tempDir.resolve("legacy_default.json")
+            legacyDefaultFile.writeText(
+                """{"ui_theme":"emerald","call_agc_max_gain_db":28}""",
+                StandardCharsets.UTF_8
+            )
+            val migratedDefault = RecordingSettingsStore(legacyDefaultFile).load()
+            assertEquals(34, migratedDefault.callAgcMaxGainDb)
+            assertEquals(2, migratedDefault.callAgcProfileVersion)
+            assertTrue(
+                "Migrated file must persist call_agc_profile_version",
+                legacyDefaultFile.readText(StandardCharsets.UTF_8).contains("\"call_agc_profile_version\": 2")
+            )
+
+            // If user explicitly chooses 28 dB AFTER v2 migration, it must be respected on reload.
+            val userExplicit28 = migratedDefault.copy(callAgcMaxGainDb = 28)
+            RecordingSettingsStore(legacyDefaultFile).save(userExplicit28)
+            assertEquals(28, RecordingSettingsStore(legacyDefaultFile).load().callAgcMaxGainDb)
+
+            // Legacy custom override (e.g. 22 dB) must not be clobbered during v1 -> v2 upgrade.
+            val legacyCustomFile = tempDir.resolve("legacy_custom.json")
+            legacyCustomFile.writeText(
+                """{"ui_theme":"emerald","call_agc_max_gain_db":22}""",
+                StandardCharsets.UTF_8
+            )
+            val migratedCustom = RecordingSettingsStore(legacyCustomFile).load()
+            assertEquals(22, migratedCustom.callAgcMaxGainDb)
+            assertEquals(2, migratedCustom.callAgcProfileVersion)
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 }

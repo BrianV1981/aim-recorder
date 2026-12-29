@@ -118,4 +118,50 @@ class AdaptiveAgcProcessorTest {
             assertEquals(first[i], second[i], 1e-6f)
         }
     }
+
+    @Test
+    fun speechHangoverAndSoftKneeEliminateMidSentenceGateChatterPumping() {
+        val agc = AdaptiveAgcProcessor(
+            sampleRateHz = 32_000,
+            targetRmsDb = -18f,
+            minGainDb = 0f,
+            maxGainDb = 34f,
+            noiseGateThresholdDb = -68f,
+            noiseGateCloseDb = -75f,
+            gateFloorGainDb = 12f,
+            gateHoldMs = 350f,
+            gateReleaseMs = 260f,
+            attackMs = 12f,
+            releaseMs = 280f,
+            rmsWindowMs = 45f
+        )
+
+        // Ramp up on normal stationary Galaxy S23 cellular speech (-58 dBFS raw).
+        val activeVowel = generateSine(rmsDb = -58.0, durationMs = 1200)
+        agc.processBlock(activeVowel)
+        val speechGainDb = agc.currentGainDb
+        assertTrue("Expected speech gain >= 32 dB, was $speechGainDb", speechGainDb >= 32f)
+
+        // Brief 200 ms soft syllable / consonant dip to -71 dBFS (below -68 dBFS open threshold)
+        // MUST NOT slam gain down via 12 ms attack; 350 ms speech hangover keeps gain steady.
+        val softSyllableDip = generateSine(rmsDb = -71.0, durationMs = 200)
+        agc.processBlock(softSyllableDip)
+        assertTrue(
+            "Expected hangover to preserve gain within 1 dB during 200 ms syllable dip, was ${agc.currentGainDb} vs $speechGainDb",
+            (speechGainDb - agc.currentGainDb) <= 1.0f
+        )
+
+        // Even a 150 ms inter-word pause at -80 dBFS must hold gain without dropping off a cliff.
+        val briefPause = generateSine(rmsDb = -80.0, durationMs = 150)
+        agc.processBlock(briefPause)
+        assertTrue(
+            "Expected inter-word pause within hangover budget to retain >= 30 dB gain, was ${agc.currentGainDb}",
+            agc.currentGainDb >= 30f
+        )
+
+        // Extended 1.8s silence (-82 dBFS) smoothly decays to +12 dB resting floor (never 0 dB slam).
+        val sustainedSilence = generateSine(rmsDb = -82.0, durationMs = 1800)
+        agc.processBlock(sustainedSilence)
+        assertEquals(12.0f, agc.currentGainDb, 1.5f)
+    }
 }

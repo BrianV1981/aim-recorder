@@ -16,6 +16,11 @@ data class DspConfig(
     val agcNoiseGateDb: Float = -48f,
     val agcAttackMs: Float = 5f,
     val agcReleaseMs: Float = 250f,
+    val agcRmsWindowMs: Float = 10f,
+    val agcNoiseGateCloseDb: Float = agcNoiseGateDb,
+    val agcGateFloorGainDb: Float = agcMinGainDb,
+    val agcGateHoldMs: Float = 0f,
+    val agcGateReleaseMs: Float = agcReleaseMs,
     val enableLimiter: Boolean = true,
     val limiterThreshold: Float = 0.85f,
     val limiterCeiling: Float = 0.98f
@@ -49,7 +54,12 @@ class AudioDspPipeline(
         maxGainDb = config.agcMaxGainDb,
         noiseGateThresholdDb = config.agcNoiseGateDb,
         attackMs = config.agcAttackMs,
-        releaseMs = config.agcReleaseMs
+        releaseMs = config.agcReleaseMs,
+        rmsWindowMs = config.agcRmsWindowMs,
+        noiseGateCloseDb = config.agcNoiseGateCloseDb,
+        gateFloorGainDb = config.agcGateFloorGainDb,
+        gateHoldMs = config.agcGateHoldMs,
+        gateReleaseMs = config.agcGateReleaseMs
     )
     private val softClipLimiter = SoftClipLimiter(
         threshold = config.limiterThreshold,

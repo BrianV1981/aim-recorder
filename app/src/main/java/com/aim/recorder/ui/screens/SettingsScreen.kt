@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -521,18 +522,20 @@ private fun DspSettingsTab(
 
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "CELLULAR / VOIP CALL AGC (+${appConfig.callAgcMaxGainDb} dB · -18 LUFS · -64 dB GATE)",
+            text = "CELLULAR / VOIP CALL AGC (+${appConfig.callAgcMaxGainDb} dB · -18 LUFS · -68/-75 dB SOFT GATE)",
             fontFamily = JetBrainsMonoFamily,
             fontSize = 10.sp,
-            color = tokens.accent
+            color = tokens.accent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Slider(
             value = appConfig.callAgcMaxGainDb.toFloat(),
             onValueChange = { value ->
-                onConfigChanged(appConfig.copy(callAgcMaxGainDb = value.roundToInt().coerceIn(14, 34)))
+                onConfigChanged(appConfig.copy(callAgcMaxGainDb = value.roundToInt().coerceIn(14, 38)))
             },
-            valueRange = 14f..34f,
-            steps = 19,
+            valueRange = 14f..38f,
+            steps = 23,
             enabled = appConfig.enableAgc,
             colors = SliderDefaults.colors(
                 thumbColor = tokens.accent,
