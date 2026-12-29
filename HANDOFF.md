@@ -1,8 +1,8 @@
 # A.I.M. Recorder (`aim-recorder`) — Engineering Handoff
 
-> **Updated:** 2026-12-29T01:49:00-05:00
+> **Updated:** 2026-12-29T15:57:00-05:00
 > **Updated by:** Antigravity (`cc801e7b-ce68-4180-8ef6-96da65a248fb`)
-> **Current Baseline:** **`v1.1.1` Phase 2 + `NOTICE` + `README` Banner (`ea381a5`)** on `BrianV1981/aim-recorder` `main` (`Apache-2.0` `LICENSE` + canonical `NOTICE`, `versionCode=13`, **`81/81`** pure-JVM tests green across `:wear-protocol` + `:app`, `0` Kotlin warnings across all 3 modules, `:app` + `:wear` `lintVitalRelease` clean, `Android CI` Run `52467241138` green, installed live on Brian's Galaxy S23 `RFCW21FWELN`)
+> **Current Baseline:** **`v1.1.1` Phase 2 + `NOTICE` + `README` Banner (`ea381a5`)** on `BrianV1981/aim-recorder` `main` (`Apache-2.0` `LICENSE` + canonical `NOTICE`, `versionCode=13`, **`81/81`** pure-JVM tests green across `:wear-protocol` + `:app`, `0` Kotlin warnings across all 3 modules, `:app` + `:wear` `lintVitalRelease` clean, `Android CI` Run `52467241138` green, **live on BOTH Galaxy S23 handsets: Brian's `dev-phone` `RFCW21FWELN` AND wife's business S23 `prod-primary` `RFCW20HDZ9W` alongside `aim-mobile-backup v0.7.2`**)
 > **Priority Mission:** Execute auditor-verified **`v1.1.1` Audit Remediation Phase 3 — GitHub Issue #10 (`REC-008`: Wear OS Companion Bridge Lifecycle Hardening & `:wear` Pure-JVM Unit Tests)**, followed by **Issue #11 (Phase 4)** — **performing a mandatory `/aim-handoff` after every completed phase/issue**
 > **Operator:** Brian (`@BrianV1981`)
 
@@ -30,6 +30,7 @@
 | `cc801e7b` / `v1.1.1` Phase 2 (`086edb7`) | Closed **Issue #9 (`REC-002`, `REC-005`, `REC-006`)** — filtered locked Private Vault clips out of Studio & purged selections on lock (`REC-002a`), added `Lifecycle.Event.ON_STOP` auto-re-lock with external-intent guard (`REC-002b`), inherited `vaultLocked` across `StudioEditEngine` Trim/Cut/Splice (`REC-002c`), added signed `.props/.chain_tombstones.json` deletion tombstones + `Int.MAX_VALUE` ledger scan (`REC-005`), and defaulted `AutomationIntentReceiver` to opt-in (`false`) + constant-time shared token encrypted under `aimks1:` (`REC-006`); `81/81` tests, `0` warnings, CI green (`52459565236`), live on S23 (`RFCW21FWELN`) | ✅ RESOLVED |
 | `cc801e7b` / Apache-2.0 `NOTICE` (`892ef63`) | Closed **Issue #12** — added canonical `NOTICE` file alongside `LICENSE` (Section 6 trademark reservation matching `aim-mobile-backup/NOTICE`) and linked `NOTICE` in `README.md`; replied via A-Mail to `aim-joshua` | ✅ RESOLVED |
 | `cc801e7b` / Canonical `README` Banner (`ea381a5`) | Closed **Issue #13** — inserted canonical `Built by One Person — Not a SaaS` + Buy Me a Coffee / AIM-Connect paired banner (`<!-- AIM_COFFEE_START --> ... <!-- AIM_COFFEE_END -->`) in `README.md`; CI green (`52467241138`), replied via A-Mail to `aim-joshua` | ✅ RESOLVED |
+| `cc801e7b` / `prod-primary` Live Provisioning | Installed `aim-recorder` (`v1.1.0` + Phase 1/2 hardening) and upgraded `aim-mobile-backup` in place (`v0.5.3 → v0.7.2`) on Brian's wife's business Galaxy S23 (`prod-primary`, `RFCW20HDZ9W`); granted Mic/Phone/CallLog/Contacts/Notifications + `MANAGE_EXTERNAL_STORAGE` + `ACCESS_RESTRICTED_SETTINGS` + `READ_RESTRICTED_MESSAGES` + Doze exemptions, preserved TalkerACR accessibility, and verified `AimCallListenerService connected` + `TelephonyCallMonitor armed (SDK 37)` | ✅ RESOLVED |
 
 ---
 
