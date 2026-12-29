@@ -66,4 +66,4 @@ Recordings write atomically to `/storage/emulated/0/Documents/AIMRecorder/All/` 
 
 ## License
 
-Apache License 2.0 — see [LICENSE](LICENSE).
+Licensed under the **Apache License, Version 2.0** — see [`LICENSE`](./LICENSE) and [`NOTICE`](./NOTICE) (including Section 6 trademark protections for `"A.I.M."`, `"A.I.M. Recorder"`, and `"A.I.M. Ecosystem"`).
