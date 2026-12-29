@@ -1,9 +1,9 @@
 # A.I.M. Recorder (`aim-recorder`) — Engineering Handoff
 
-> **Updated:** 2026-12-28T20:41:00-05:00
-> **Updated by:** Antigravity (`f1fc5baf-f0f2-4a4b-a286-69c4b2c3230d`)
-> **Current Baseline:** **`v1.1.0`** (`d60a24f` on `BrianV1981/aim-recorder` `main`, `Apache-2.0` license, `versionCode=13`, `71/71` pure-JVM tests green across `:wear-protocol` + `:app`, `0` Kotlin warnings across all 3 modules, live GitHub Release `https://github.com/BrianV1981/aim-recorder/releases/tag/v1.1.0` via Run `52424491693`, installed live on Brian's Galaxy S23 `RFCW21FWELN`; `prod-primary` `RFCW20HDZ9W` queued once back on Wi-Fi)
-> **Priority Mission:** Maintain steady-state `v1.1.0` (`Apache-2.0`) baseline, push `v1.1.0` to `prod-primary` (`RFCW20HDZ9W`) once back on Wi-Fi, and execute Operator Brian's next prioritized directive (zero open GitHub issues) — **performing a mandatory `/aim-handoff` after every completed phase/issue**
+> **Updated:** 2026-12-28T23:35:00-05:00
+> **Updated by:** Antigravity (`cc801e7b-ce68-4180-8ef6-96da65a248fb`)
+> **Current Baseline:** **`v1.1.1` Phase 1 (`c869d59`)** on `BrianV1981/aim-recorder` `main` (`Apache-2.0` license, `versionCode=13`, **`75/75`** pure-JVM tests green across `:wear-protocol` + `:app`, `0` Kotlin warnings across all 3 modules, `:app` + `:wear` `lintVitalRelease` clean, `Android CI` Run `52449345361` green, installed live on Brian's Galaxy S23 `RFCW21FWELN` with `android.permission.INTERNET` granted)
+> **Priority Mission:** Execute auditor-verified **`v1.1.1` Audit Remediation Phase 2 — GitHub Issue #9 (`REC-002`, `REC-005`, `REC-006`)**, followed by **Issue #10 (Phase 3)** and **Issue #11 (Phase 4)** — **performing a mandatory `/aim-handoff` after every completed phase/issue**
 > **Operator:** Brian (`@BrianV1981`)
 
 ---
@@ -25,6 +25,8 @@
 | `f1fc5baf` / `v1.0.0` (`ddd7dc7`, tag `v1.0.0`) | Closed **Issue #5** — **Sovereign Public Launch** shipped & published live on GitHub Releases (`v1.0.0` with Phone + Wear APKs + `SHA256SUMS.txt`): reproducible env-driven release signing + F-Droid `dependenciesInfo` exclusion, `.github/workflows/release.yml`, Obtainium JSON configs (`distribution/`), F-Droid `fastlane/metadata/android/en-US/`, empirical `docs/BENCHMARKS.md`, flagship `README.md`; `66/66` tests, `0` warnings, `lintVitalRelease` clean, CI (`52412034782`) + Release (`52412093208`) both green, live on S23 (`RFCW21FWELN`), and opened **Issue #6 (`v1.1.0`)** | ✅ RESOLVED |
 | `f1fc5baf` / `v1.1.0` (`49dc238`) | Closed **Issue #6** — shipped pure-JVM `RecordingDateGrouper` (`TODAY / YESTERDAY / Date` Feed dividers + `group_feed_by_date` Settings toggle), confirmation-guarded manual `deleteRecordingExplicitly` (removes audio + `.props/*.json` + linked `.props/media` photos), and Non-Destructive Copy-on-Edit Studio Audio Editor & Clip Splicer (pure-JVM `AudioClipEditor` Trim/Cut/Splice with `15 ms` crossfade & exact `bookmarks[]` remapping + native zero-FFmpeg `MediaExtractor`/`MediaCodec` `AudioClipDecoder` + `StudioEditEngine` emitting `derived_from_sha256` + fresh provenance seal); `71/71` tests, `0` warnings, CI green (`52415974970`), live on S23 (`RFCW21FWELN`, `versionCode=13`) | ✅ RESOLVED |
 | `f1fc5baf` / `v1.1.0` Release & License (`d60a24f`, tag `v1.1.0`) | Published live GitHub Release `v1.1.0` (`Release APK & Checksums` Run `52424491693` green, Phone + Wear APKs + `SHA256SUMS.txt`) and closed **Issue #7** — relicensed entire repo from MIT to **Apache License 2.0 (`Apache-2.0`)** across `LICENSE`, `README.md`, `AGENTS.md`, F-Droid `full_description.txt`, and `SettingsScreen.kt` (`71/71` tests, `0` warnings) | ✅ RESOLVED |
+| `cc801e7b` / Baseline `aim-audit` & Roadmap | Executed E2E `aim-audit` (`Pass 1` baseline, Grade `C+` / `A−` core), verified `10/10` findings + `4` sub-expansions + `REC-011` via A-Mail with `aim-auditor` (canonical `AUDIT_AIM_RECORDER.md` registered on `aim-auditor`), locked Operator decision adding `android.permission.INTERNET`, and opened Phase Issues **#8 → #11** | ✅ RESOLVED |
+| `cc801e7b` / `v1.1.1` Phase 1 (`c869d59`) | Closed **Issue #8 (`REC-001`, `REC-003`)** — added `android.permission.INTERNET`, WebDAV RFC 4918 `MKCOL` over pure-JVM `Socket`/`SSLSocket` + RFC 3986 path-segment escaping (`%2B`/`%20` in WebDAV & SigV4 S3), shared `StandaloneSyncCoordinator` + `Test Cloud Sync Connection` UI, fail-closed blank-passphrase guard, and pure-JVM `SecretProtector` (`AesGcmSecretProtector`) + `AndroidKeystoreSecretProtector` (`aimks1:` migration); `75/75` tests, `0` warnings, CI green (`52449345361`), live on S23 (`RFCW21FWELN`) | ✅ RESOLVED |
 
 ---
 
@@ -46,15 +48,24 @@
 
 ---
 
-## 2. YOUR MISSION: POST-`v1.1.0` STEADY-STATE & NEXT OPERATOR DIRECTIVE
+## 2. YOUR MISSION: `v1.1.1` AUDIT HARDENING RELAY — EXECUTE PHASE 2 (ISSUE #9) NEXT
 
 > **⚠️ MANDATORY RELAY RULE (Operator Directive `2026-12-28`):**
 > **After finishing EACH phase / GitHub Issue — once tests pass, worktree is promoted to `main`, APK is verified on `dev-phone` (when connected), and the GitHub Issue is closed — you MUST immediately perform a full `/aim-handoff` (update `memory-wiki/` + `HANDOFF.md`, seal blackbox vault, commit & push directly to `origin/main`) before handing off to a fresh session for the next phase.**
 
-### Candidate Next Actions (Await Operator Brian's Selection — 0 Open Issues)
-1. **Optional `v1.1.0` Public GitHub Release Tag:** Push annotated tag `v1.1.0` on `49dc238` (or current `main`) to trigger `.github/workflows/release.yml` and publish `v1.1.0` Phone + Wear APKs + `SHA256SUMS.txt` on GitHub Releases (fastlane changelog `13.txt` is already committed).
-2. **Real-World Galaxy S23 & Wear OS Field Polish:** Collect Operator feedback after live use of Feed Date Dividers, Manual Delete, Studio Trim/Cut/Splice, and Galaxy Watch companion sync; file and execute targeted issues (`.\aim.ps1 fix <id>`).
-3. **Ecosystem Expansion:** Coordinate `derived_from_sha256` / `.props/media` ingestion enhancements with `aim-mobile-backup` & `aim-calendar`, or begin `aim-recorder-ios` companion work per `memory-wiki/pages/apple_ios_and_ecosystem_strategy.md`.
+### Execution Queue (In Strict Sequential Order — 1 Issue Per Session)
+#### 1️⃣ NEXT UP: **Issue #9 — `v1.1.1` Phase 2: Studio Private Vault Isolation, `ON_STOP` Re-Lock, Provenance Deletion Tombstones & Automation Guard (`REC-002`, `REC-005`, `REC-006`)**
+- **`REC-002a` (Filter Locked Vault Out of Studio):** Pass `VaultFilterPolicy.filterVisibleEntries(recordings, vaultUnlocked)` into `VoiceMemoStudioScreen` from `MainActivity.kt` (replacing raw `recordings`) and clear `studioEditTargetPath` / `spliceQueuePaths` whenever `vaultUnlocked` becomes `false`.
+- **`REC-002b` (Lifecycle `ON_STOP` Auto-Re-Lock):** Reset `appUnlocked` (when `appBiometricLockEnabled`) and `vaultUnlocked` to `false` on `Lifecycle.Event.ON_STOP` in `MainActivity.kt`, while guarding in-flight `BiometricPrompt` and scoped camera/document-picker launches so active user flows do not self-lock mid-intent.
+- **`REC-002c` (Studio Copy-on-Edit Vault Inheritance):** Propagate `vaultLocked = entry.metadata?.vaultLocked == true` (Trim/Cut) and `entries.any { it.metadata?.vaultLocked == true }` (Splice) into `StudioEditEngine.encodeAndFinalizeDerived` so derived Vault clips stay Vault-locked and suppress external sync when `syncVaultRecordings == false`.
+- **`REC-005` (Signed Deletion Tombstones & Unlimited Ledger Scan):** Write append-only `.props/.chain_tombstones.json` (`{chain_seq, deleted_sha256, prev_sha256, chain_hash, deleted_at_iso}`) inside `RecordingStorageManager.deleteRecordingExplicitly()`, update `ProvenanceChainLedger.verifyChain()` to validate authorized tombstoned links while flagging unrecorded gaps/tampering, and pass `limit = Int.MAX_VALUE` on all ledger seal/verify scans (`finalizeRecording` & `SettingsScreen`).
+- **`REC-006` (Opt-In & Token-Guarded Automation API):** Default `RecorderAppConfig.automationApiEnabled` to `false` and add an optional shared `automation_token` extra check in `AutomationIntentContract` / `AutomationIntentReceiver` + `Settings -> Capture` UI.
+
+#### 2️⃣ QUEUED AFTER #9: **Issue #10 — `v1.1.1` Phase 3: Wear OS Companion Bridge Lifecycle Hardening & `:wear` Pure-JVM Unit Test Suite (`REC-008`)**
+- Auto-start/reconnect `WearCompanionBridgeService` from `AimCallListenerService.onServiceConnected()` + `MainActivity.onCreate()` (Android 14/15 `targetSdk 36` safe), and add pure-JVM unit tests under `wear/src/test/` + CI test report upload in `.github/workflows/ci.yml`. *(Note: standalone sync parity on `ingestWatchMemo` was already wired in Phase 1 `c869d59`).*
+
+#### 3️⃣ FINAL `v1.1.1` PHASE: **Issue #11 — `v1.1.1` Phase 4: Fail-Closed Release Signing, Obtainium Regex, Append-Safe ADB, Docs Truth & Public Repo Hygiene (`REC-004`, `REC-007`, `REC-009`, `REC-010`, `REC-011`)**
+- Fail-closed `v*` tag release signing (`AIM_KEYSTORE_B64`) + purge `*-release-unsigned.apk` from `v1.0.0`/`v1.1.0` Releases + tighten Obtainium regexes; append-safe ADB accessibility snippet; `v1.1.1` (`versionCode=14`) version bump across all 5+1 locations + `README.md` & `docs/USER_GUIDE.md`; `-Xmx4096m` in `gradle.properties` + `/artifacts/` in `.gitignore`; scrub all hardcoded local machine paths in tracked `HANDOFF.md` & `memory-wiki/log.md` (`REC-011`), prune stale `origin/archive-fix/*` branches, and dispatch `Pass 2` `delta` audit to `aim-auditor`.
 
 ---
 
@@ -115,6 +126,6 @@
 ---
 
 ## 9. IMMEDIATE NEXT STEPS
-1. Run `.\aim.ps1 doctor`, `git status -sb`, `gh issue list --repo BrianV1981/aim-recorder --state open`, and `aim-mail check aim-recorder --json`.
-2. Confirm with Operator Brian whether to publish the tagged **`v1.1.0` GitHub Release** (triggering `.github/workflows/release.yml` for Phone + Wear APKs & `SHA256SUMS.txt`), review live S23 field feedback, or open the next GitHub Issue.
-3. For any new feature/fix, always spawn an isolated worktree (`.\aim.ps1 fix <issue_id>`) and execute `/aim-handoff` immediately after promoting and closing the issue.
+1. Run `.\aim.ps1 doctor`, `git status -sb`, `gh issue view 9 --repo BrianV1981/aim-recorder`, and `aim-mail check aim-recorder --json`.
+2. Spawn the isolated worktree for **Phase 2 (Issue #9)** via `.\aim.ps1 fix 9` and implement `REC-002` (`a/b/c`), `REC-005` (deletion tombstones + `Int.MAX_VALUE` ledger scan), and `REC-006` (opt-in + token-guarded `AutomationIntentReceiver`) with pure-JVM TDD unit tests (`0` failures, `0` Kotlin warnings).
+3. Copy the verified debug APK to root `app/build/outputs/apk/debug/`, stop Gradle daemon (`.\gradlew.bat --stop`), promote (`..\..\aim.ps1 promote`), install/verify on S23 `RFCW21FWELN` (preserving `enabled_accessibility_services`), close **Issue #9** with commit SHA & CI run link, and **immediately execute `/aim-handoff`** before Phase 3 (**Issue #10**).
