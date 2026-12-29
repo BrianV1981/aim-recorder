@@ -1,8 +1,8 @@
 # A.I.M. Recorder (`aim-recorder`) — Engineering Handoff
 
-> **Updated:** 2026-12-29T00:53:00-05:00
+> **Updated:** 2026-12-29T01:23:00-05:00
 > **Updated by:** Antigravity (`cc801e7b-ce68-4180-8ef6-96da65a248fb`)
-> **Current Baseline:** **`v1.1.1` Phase 2 (`086edb7`)** on `BrianV1981/aim-recorder` `main` (`Apache-2.0` license, `versionCode=13`, **`81/81`** pure-JVM tests green across `:wear-protocol` + `:app`, `0` Kotlin warnings across all 3 modules, `:app` + `:wear` `lintVitalRelease` clean, `Android CI` Run `52459565236` green, installed live on Brian's Galaxy S23 `RFCW21FWELN`)
+> **Current Baseline:** **`v1.1.1` Phase 2 + `NOTICE` (`892ef63` / `086edb7`)** on `BrianV1981/aim-recorder` `main` (`Apache-2.0` `LICENSE` + canonical `NOTICE`, `versionCode=13`, **`81/81`** pure-JVM tests green across `:wear-protocol` + `:app`, `0` Kotlin warnings across all 3 modules, `:app` + `:wear` `lintVitalRelease` clean, `Android CI` green, installed live on Brian's Galaxy S23 `RFCW21FWELN`)
 > **Priority Mission:** Execute auditor-verified **`v1.1.1` Audit Remediation Phase 3 — GitHub Issue #10 (`REC-008`: Wear OS Companion Bridge Lifecycle Hardening & `:wear` Pure-JVM Unit Tests)**, followed by **Issue #11 (Phase 4)** — **performing a mandatory `/aim-handoff` after every completed phase/issue**
 > **Operator:** Brian (`@BrianV1981`)
 
@@ -28,6 +28,7 @@
 | `cc801e7b` / Baseline `aim-audit` & Roadmap | Executed E2E `aim-audit` (`Pass 1` baseline, Grade `C+` / `A−` core), verified `10/10` findings + `4` sub-expansions + `REC-011` via A-Mail with `aim-auditor` (canonical `AUDIT_AIM_RECORDER.md` registered on `aim-auditor`), locked Operator decision adding `android.permission.INTERNET`, and opened Phase Issues **#8 → #11** | ✅ RESOLVED |
 | `cc801e7b` / `v1.1.1` Phase 1 (`c869d59`) | Closed **Issue #8 (`REC-001`, `REC-003`)** — added `android.permission.INTERNET`, WebDAV RFC 4918 `MKCOL` over pure-JVM `Socket`/`SSLSocket` + RFC 3986 path-segment escaping (`%2B`/`%20` in WebDAV & SigV4 S3), shared `StandaloneSyncCoordinator` + `Test Cloud Sync Connection` UI, fail-closed blank-passphrase guard, and pure-JVM `SecretProtector` (`AesGcmSecretProtector`) + `AndroidKeystoreSecretProtector` (`aimks1:` migration); `75/75` tests, `0` warnings, CI green (`52449345361`), live on S23 (`RFCW21FWELN`) | ✅ RESOLVED |
 | `cc801e7b` / `v1.1.1` Phase 2 (`086edb7`) | Closed **Issue #9 (`REC-002`, `REC-005`, `REC-006`)** — filtered locked Private Vault clips out of Studio & purged selections on lock (`REC-002a`), added `Lifecycle.Event.ON_STOP` auto-re-lock with external-intent guard (`REC-002b`), inherited `vaultLocked` across `StudioEditEngine` Trim/Cut/Splice (`REC-002c`), added signed `.props/.chain_tombstones.json` deletion tombstones + `Int.MAX_VALUE` ledger scan (`REC-005`), and defaulted `AutomationIntentReceiver` to opt-in (`false`) + constant-time shared token encrypted under `aimks1:` (`REC-006`); `81/81` tests, `0` warnings, CI green (`52459565236`), live on S23 (`RFCW21FWELN`) | ✅ RESOLVED |
+| `cc801e7b` / Apache-2.0 `NOTICE` (`892ef63`) | Closed **Issue #12** — added canonical `NOTICE` file alongside `LICENSE` (Section 6 trademark reservation matching `aim-mobile-backup/NOTICE`) and linked `NOTICE` in `README.md`; replied via A-Mail to `aim-joshua` | ✅ RESOLVED |
 
 ---
 
