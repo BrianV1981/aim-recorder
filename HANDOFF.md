@@ -1,9 +1,9 @@
 # A.I.M. Recorder (`aim-recorder`) — Engineering Handoff
 
-> **Updated:** 2026-12-30T03:16:00-05:00
+> **Updated:** 2026-12-30T04:11:00-05:00
 > **Updated by:** Antigravity (`b4cf801b-b9ae-4201-9bcb-541d9bc54f13`)
-> **Current Baseline:** **`v1.1.1` Phase 3 Wear Bridge Hardening (`#10`, `6b24470`) + 4-Stage Broadcast Call Mastering (`#16`, `1700fc8`) + Phase 1/2 + `NOTICE` + `README` Banner** on `BrianV1981/aim-recorder` `main` (`Apache-2.0` `LICENSE` + canonical `NOTICE`, `versionCode=13`, **`98/98`** pure-JVM tests green across `:wear-protocol` [`2`] + `:app` [`91`] + `:wear` [`5`], `0` Kotlin warnings across all 3 modules, `:app` + `:wear` `lintVitalRelease` clean, `Android CI` Run `52709618927` green; **installed LIVE on Brian's Galaxy S23 `dev-phone` `RFCW21FWELN`** [`aim-recorder-v1.1.0-debug.apk`, `21,487,006` B, SHA-256 `20A436D9C6D165E07AABFC179A19CBA7615263693F989959FCBCDF5A81F5B5B5`]; `prod-primary` `RFCW20HDZ9W` queued for APK upgrade once back on Wi-Fi)
-> **Priority Mission:** Execute the **FINAL `v1.1.1` Audit Remediation Phase 4 — GitHub Issue #11 (`REC-004`, `REC-007`, `REC-009`, `REC-010`, `REC-011`: Fail-Closed Release Signing, Obtainium Regex, Append-Safe ADB, `v1.1.1` Docs Truth & Public Repo Hygiene + `Pass 2` `delta` audit dispatch to `aim-auditor`)**, push the latest `v1.1.1` APK to wife's business S23 `prod-primary` (`RFCW20HDZ9W`) once back on Wi-Fi, and **perform a mandatory `/aim-handoff` immediately after closing Issue #11**
+> **Current Baseline:** **`v1.1.1` Full Audit Remediation (`#8`, `#9`, `#10`, `#11` @ `90c4197`) + 4-Stage Broadcast Call Mastering (`#16`, `1700fc8`)** on `BrianV1981/aim-recorder` `main` (`Apache-2.0` `LICENSE` + canonical `NOTICE`, `versionCode=14`, `versionName=1.1.1`, **`101/101`** pure-JVM tests green across `:wear-protocol` [`2`] + `:app` [`94`] + `:wear` [`5`], `0` Kotlin warnings across all 3 modules, `:app` + `:wear` `lintVitalRelease` clean, `Android CI` Run `52717882931` green, `0` open GitHub Issues, `main` sole public branch; **installed LIVE on Brian's Galaxy S23 `dev-phone` `RFCW21FWELN`** [`aim-recorder-v1.1.1-debug.apk`, `21,487,002` B, SHA-256 `F31FA40CBB8F62F8280789F44B11CC739CFC0F86798700F412B07B2DC2FA4C53`]; `Pass 2` `delta` verification audit dispatched to `aim-auditor`)
+> **Priority Mission:** Review `aim-auditor` `Pass 2` (`delta`) verification audit reply via A-Mail, coordinate `AIM_KEYSTORE_B64` (+ password/alias) repository secrets with Operator Brian to tag official signed **`v1.1.1`** GitHub Release, and upgrade wife's business Galaxy S23 `prod-primary` (`RFCW20HDZ9W`) to `v1.1.1` once back on Wi-Fi
 > **Operator:** Brian (`@BrianV1981`)
 
 ---
@@ -11,7 +11,7 @@
 ## 0. COMPLETED WORK (DO NOT REVISIT)
 | Session / Version | Work | Status |
 |---|---|---|
-| `0b42fcf7` (`0c03891`) | Scaffolded `C:\Users\kingb\aim-recorder` with clean non-contributor J.O.S.H.U.A. OS (`v1.8.0` shared MCP engine), MIT `LICENSE`, personalized `AGENTS.md`, locked default codec **`AAC-LC .m4a @ 48 kbps`**, initial `memory-wiki/` & LanceDB index, and A-Mail registration | ✅ RESOLVED |
+| `0b42fcf7` (`0c03891`) | Scaffolded `aim-recorder` repository root with clean non-contributor J.O.S.H.U.A. OS (`v1.8.0` shared MCP engine), MIT `LICENSE`, personalized `AGENTS.md`, locked default codec **`AAC-LC .m4a @ 48 kbps`**, initial `memory-wiki/` & LanceDB index, and A-Mail registration | ✅ RESOLVED |
 | `3b2dd157` / `v0.1.0` (`2c4f57c`) | Published public `BrianV1981/aim-recorder`; scaffolded Android Kotlin/Compose (`compileSdk=36`, `minSdk=24`, JVM 17, pinned `fragment-ktx:1.8.6`, zero Play Services/ads) + pure-JVM DSP (`BiquadHighPassFilter`, `AdaptiveAgcProcessor`, `SoftClipLimiter`, `AudioDspPipeline`), `RecordingRulesEngine`, `SidecarMetadataModels`, and `AudioCalibrationEngine` (`27/27` tests) | ✅ RESOLVED |
 | `3b2dd157` / `v0.2.0` (`dd149ab`) | Shipped `AimCallListenerService` (`TYPE_WINDOW_STATE_CHANGED`, `canRetrieveWindowContent=false`), `TelephonyCallMonitor` (`TelephonyCallback` API 31+ / fallback), `RecordingForegroundService` (`microphone` with Pause/+Mark/Stop notification), hardware `AacM4aEncoder` (`48 kbps / 32 kHz`), atomic storage + `AimBackupHandshake`; live verified on Galaxy S23 (`dev-phone`) | ✅ RESOLVED |
 | `3b2dd157` / `v0.3.0` (`30abf5c`) | Built 4-tab Emerald Matrix V4 UI (`Feed \| Studio \| Calibrate \| Settings`), Recordings Feed with seekable player/bookmark jumps/inline notes, Voice Memo Studio + `FieldMemoTileService` Quick Settings Tile, live 10s Audio Calibration Wizard, `VoipCallDetector`, post-hangup `CallLog` caller-ID enrichment, and `docs/USER_GUIDE.md` + offline User Guide | ✅ RESOLVED |
@@ -35,50 +35,53 @@
 | `cc801e7b` / 2-Pass `-18 LUFS` Call Mastering (`6a175f6`) | Closed **Issue #15** — upgraded Cellular/VoIP calls to broadcast **Clean Live Capture → Two-Pass Post-Hangup `-18 LUFS` Lookahead Mastering** (`TwoPassCallMasterer.kt`): streams clean linear `80 Hz` HPF PCM-16 (`enableAgc = false`) to a crash-safe disk spool during the call, then at hangup (in parallel with `CallLog` caller-ID polling) auto-measures that call's exact `P10` noise floor & active speech envelope (`O(1)` PCM RAM) and applies bidirectional lookahead turn leveling (`32 dB → 1.5 dB` near/far speaker balance, `±360 ms` pre-word lookahead/hangover, `120 ms` peak lookahead, `-66 dBFS` dead-air silence anchor, `+36 dB` `v3` default) into `AudioStreamEncoder` before `ProvenanceChainLedger` sealing & `AimBackupHandshake`; `86/86` tests, `0` warnings, **installed LIVE on Brian's S23 `RFCW21FWELN`** | ✅ RESOLVED |
 | `cc801e7b` / 4-Stage Broadcast Mastering & Wiener Denoiser (`1700fc8`) | Closed **Issue #16** — following live 9m 33s speakerphone field validation (`20.0 dB` K-weighted speakerphone imbalance → **`2.3 dB`**, `-16.0 dB` white-fuzz removal), upgraded `TwoPassCallMasterer.kt` & added pure-JVM `O(1)` streaming `WienerSpectralDenoiser.kt`: (1) ITU-R BS.1770 K-weighted loudness & `2.2 kHz`/`210 Hz` spectral-tilt sidechain, (2) 1D Gaussian bilateral turn leveler (`-6..+46 dB` `v4` default, SNR-guarded `noiseFloor + gain <= -34 dBFS` for loud job sites), (3) per-turn `1.65 kHz` dynamic spectral-tilt high-shelf (`-4..+4 dB` taming speakerphone glare while adding distant room vocal presence), (4) `512`-pt STFT 2D (`freq P35 × time P25`) Wiener spectral denoiser + `6.8 kHz` ultrasonic hiss taper + live `"MASTERING"` UI banner; **`89/89` tests**, `0` warnings, **installed LIVE on Brian's S23 `RFCW21FWELN`** | ✅ RESOLVED |
 | `b4cf801b` / `v1.1.1` Phase 3 (`6b24470`) | Closed **Issue #10 (`REC-008`)** — added pure-JVM `WearBridgeLifecyclePolicy` gating Android 14/15-safe idempotent auto-start of `WearCompanionBridgeService` from `AimCallListenerService.onServiceConnected()` & `MainActivity.onCreate()`, added dynamic `BluetoothAdapter.ACTION_STATE_CHANGED` RFCOMM server-socket park/re-bind recovery + bounded accept retry, locked watch-memo `StandaloneSyncCoordinator` parity tests, extracted pure-JVM `:wear` `WearPendingMemoQueue` + added `WearStateBusTest` & `WearPendingMemoQueueTest` + `:wear` CI report upload; **`98/98` tests** (`2` `:wear-protocol` + `91` `:app` + `5` `:wear`), `0` warnings, CI green (`52709618927`), **installed LIVE on Brian's S23 `RFCW21FWELN`** | ✅ RESOLVED |
+| `b4cf801b` / `v1.1.1` Phase 4 (`90c4197`) | Closed **Issue #11 (`REC-004`, `REC-007`, `REC-009`, `REC-010`, `REC-011`)** — hardened `release.yml` + Gradle (`AIM_REQUIRE_RELEASE_SIGNING=true`) to fail closed on `v*` tags without `AIM_KEYSTORE_*` secrets + `apksigner verify` and reject `*unsigned*.apk`, purged `*-release-unsigned.apk` & refreshed `SHA256SUMS.txt` on live `v1.0.0` & `v1.1.0` Releases, tightened Obtainium `apkFilterRegEx` (`(?!.*unsigned)`), shipped pure-JVM `AccessibilityServiceListMerger` + cross-shell append-safe `ADB_ENABLE_COMMAND`, bumped all 5+1 version locations to **`v1.1.1` (`versionCode=14`)** + reconciled `README.md`, `docs/USER_GUIDE.md` & `fastlane/`, raised Gradle heap to `-Xmx4096m` + `/artifacts/` in `.gitignore`, scrubbed tracked host paths, pruned all `25` stale `archive-fix/*` branches (`main` sole public branch), **`101/101` tests**, `0` warnings, CI green (`52717882931`), **installed LIVE on Brian's S23 `RFCW21FWELN`**, and dispatched `Pass 2` `delta` audit to `aim-auditor` | ✅ RESOLVED |
 
 ---
 
 ## 1. PROJECT IDENTITY
-**A.I.M. Recorder** (`https://github.com/BrianV1981/aim-recorder`, `C:\Users\kingb\aim-recorder`, package `com.aim.recorder`, Apache License 2.0) is a sovereign, zero-ad, zero-paywall, single-APK Android 14/15 **Call, VoIP, and Field Voice Memo Recorder** built in 100% Kotlin + Jetpack Compose using the unified 6-theme `aim-grammar` / Emerald Matrix V4 design system with press-any-button Matrix letter scramble.
+**A.I.M. Recorder** (`https://github.com/BrianV1981/aim-recorder`, repository root `.`, package `com.aim.recorder`, Apache License 2.0) is a sovereign, zero-ad, zero-paywall, single-APK Android 14/15 **Call, VoIP, and Field Voice Memo Recorder** built in 100% Kotlin + Jetpack Compose using the unified 6-theme `aim-grammar` / Emerald Matrix V4 design system with press-any-button Matrix letter scramble.
 
 - **Locked Default Codec:** **`AAC-LC (.m4a, 48 kbps, 32 kHz mono)`** with split DSP profiles:
   - **Cellular / VoIP Calls (4-Stage Post-Hangup Broadcast Mastering, `#16`):** Clean linear `80 Hz` HPF PCM-16 spooled to disk during the call → at hangup (`TwoPassCallMasterer` + `WienerSpectralDenoiser` in `O(1)` PCM RAM): (1) ITU-R BS.1770 K-weighted loudness & spectral-tilt Pass 1 scan, (2) 1D Gaussian bilateral turn leveler (`-19.5 LUFS` K-weighted target, `-6..+46 dB` `v4` default `14..50 dB` with `noiseFloor + gain <= -34 dBFS` noisy-environment SNR guard), (3) per-turn `1.65 kHz` dynamic high-shelf (`±4.0 dB` de-harshing speakerphone glare & lifting room consonant clarity), and (4) `512`-pt STFT 2D (`freq P35 × time P25`) Wiener spectral denoiser (`-16 dB` white-fuzz removal + `6.8 kHz` ultrasonic hiss taper + `0.89` `tanh` ceiling) before `ProvenanceChainLedger` sealing and `AimBackupHandshake`.
   - **Field Voice Memos:** Crisp real-time studio profile (`+14 dB` max AGC, `-48 dBFS` gate — untouched #1 winner).
-- **Canonical Storage:** `/storage/emulated/0/Documents/AIMRecorder/All/` + `.props/<stem>.json` (Schema `v2.0` + TalkerACR aliases) → instant broadcast `com.aim.recorder.ACTION_RECORDING_FINALIZED` to `com.aim.mobilebackup` (`v0.5.8` live on S23) → `aim-calendar` (`ecc019d`, `:8765` / `:8766`).
+- **Canonical Storage:** `/storage/emulated/0/Documents/AIMRecorder/All/` + `.props/<stem>.json` (Schema `v2.0 / v2.1` + TalkerACR aliases) → instant broadcast `com.aim.recorder.ACTION_RECORDING_FINALIZED` to `com.aim.mobilebackup` (`v0.7.2` live on S23) → `aim-calendar` (`ecc019d`, `:8765` / `:8766`).
 
 ### Your Knowledge Base
-- `C:\Users\kingb\aim-recorder\memory-wiki\index.md`
-- `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md`
-- `C:\Users\kingb\aim-recorder\memory-wiki\pages\architecture_and_build_plan.md`
-- `C:\Users\kingb\aim-recorder\memory-wiki\pages\apple_ios_and_ecosystem_strategy.md`
-- `C:\Users\kingb\aim-recorder\AGENTS.md`
-- `C:\Users\kingb\aim-recorder\docs\USER_GUIDE.md`
+- `memory-wiki/index.md`
+- `memory-wiki/pages/competitive_moat_blueprint.md`
+- `memory-wiki/pages/architecture_and_build_plan.md`
+- `memory-wiki/pages/apple_ios_and_ecosystem_strategy.md`
+- `AGENTS.md`
+- `docs/USER_GUIDE.md`
 
 ---
 
-## 2. YOUR MISSION: `v1.1.1` AUDIT HARDENING RELAY — EXECUTE FINAL PHASE 4 (ISSUE #11) NEXT
+## 2. YOUR MISSION: `v1.1.1` PASS-2 AUDIT CLOSEOUT, SIGNED RELEASE TAG & `prod-primary` UPGRADE
 
 > **⚠️ MANDATORY RELAY RULE (Operator Directive `2026-12-28`):**
-> **After finishing EACH phase / GitHub Issue — once tests pass, worktree is promoted to `main`, APK is verified on `dev-phone` (when connected), and the GitHub Issue is closed — you MUST immediately perform a full `/aim-handoff` (update `memory-wiki/` + `HANDOFF.md`, seal blackbox vault, commit & push directly to `origin/main`) before handing off to a fresh session for the next phase.**
+> **After finishing EACH phase / GitHub Issue — once tests pass, worktree is promoted to `main` (and any temporary `archive-fix/*` branch is pruned per `REC-011`), APK is verified on `dev-phone` (when connected), and the GitHub Issue is closed — you MUST immediately perform a full `/aim-handoff` (update `memory-wiki/` + `HANDOFF.md` using portable repo-relative paths, seal blackbox vault, commit & push directly to `origin/main`).**
 
-### Execution Queue (In Strict Sequential Order — 1 Issue Per Session)
-#### 1️⃣ NEXT UP (FINAL `v1.1.1` PHASE): **Issue #11 — `v1.1.1` Phase 4: Fail-Closed Release Signing, Obtainium Regex, Append-Safe ADB, Docs Truth & Public Repo Hygiene (`REC-004`, `REC-007`, `REC-009`, `REC-010`, `REC-011`)**
-- **`REC-004` (`HIGH`) — Fail-Closed Tag Signing, Live Unsigned Asset Purge & Obtainium Filter:** Update `.github/workflows/release.yml` so official `refs/tags/v*` builds fail closed if `AIM_KEYSTORE_B64` (+ password/alias secrets) is missing and never stage or upload `*-unsigned.apk` on any workflow run; coordinate with Operator to provision/back up `AIM_KEYSTORE_B64` repository secrets and remove `*-release-unsigned.apk` from live `v1.0.0` & `v1.1.0` GitHub Releases; tighten `apkFilterRegEx` in `distribution/obtainium-aim-recorder.json` and `distribution/obtainium-aim-recorder-wear.json` to exclude `unsigned`.
-- **`REC-007` (`MED`) — Append-Safe ADB Accessibility Snippet:** Replace overwriting `settings put secure enabled_accessibility_services` in `AimCallListenerService.ADB_ENABLE_COMMAND` (`CalibrationWizardScreen` clipboard button) and `docs/USER_GUIDE.md` with an idempotent read-and-append command preserving existing accessibility services.
-- **`REC-009` (`MED`) — `v1.1.1` Documentation & Version Truth:** Bump all 5+1 version locations (`app/build.gradle.kts`, `wear/build.gradle.kts`, `MainActivity.kt`, `SettingsScreen.kt`, `SidecarMetadataModels.kt`, plus `fastlane/metadata/android/en-US/changelogs/14.txt`) to **`v1.1.1` (`versionCode=14`)**; update `README.md` to `v1.1.1` (Feed Date Dividers, Manual Delete + Provenance Tombstones, Studio Audio Editor & Splicer, 4-Stage Broadcast Call Mastering, opt-in `INTERNET` scope); reconcile `docs/USER_GUIDE.md` (Wear APK naming, duplicate `## 8.` heading numbering, `Schema v2.1`, 4-Stage Call Mastering profile, opt-in Automation Intent token).
-- **`REC-010` (`LOW`) — Multi-Module Gradle Heap & `.gitignore` Hygiene:** Raise `org.gradle.jvmargs` in `gradle.properties` to `-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8` and add `/artifacts/` to `.gitignore`.
-- **`REC-011` (`MED`, Auditor Minted) — Public Repo Host-Path Scrub, Branch Pruning & `Pass 2` Delta Audit:** Replace hardcoded host filesystem paths in tracked `HANDOFF.md` & `memory-wiki/log.md` with portable repo-relative paths (`0` host-user path matches in `git grep`), prune stale `origin/archive-fix/*` branches so `main` is the sole public branch, and dispatch `Pass 2` (`delta`) verification audit to `aim-auditor`.
+### Execution Queue (In Order)
+#### 1️⃣ **`Pass 2` (`delta`) Audit Closeout (`aim-auditor`)**
+- Check `aim-mail inbox aim-recorder --state active` for `aim-auditor`'s `Pass 2` (`delta`) verification audit report covering **`REC-001` through `REC-011`** (`#8`, `#9`, `#10`, `#11`). Resolve any residual delta item immediately if flagged, or `aim-mail ack` the clean `Pass 2` closeout.
+
+#### 2️⃣ **Provision `AIM_KEYSTORE_*` Secrets & Tag Signed `v1.1.1` GitHub Release**
+- Coordinate with Operator Brian to configure `AIM_KEYSTORE_B64`, `AIM_KEYSTORE_PASSWORD`, `AIM_KEY_ALIAS`, and `AIM_KEY_PASSWORD` repository secrets on `BrianV1981/aim-recorder` (backing up the JKS offline so future Obtainium upgrades always match the signing certificate), then push annotated tag `v1.1.1` and verify `.github/workflows/release.yml` publishes signed Phone + Wear release APKs + `SHA256SUMS.txt`.
+
+#### 3️⃣ **Upgrade `prod-primary` (`RFCW20HDZ9W`) When Authorized & Back on Wi-Fi**
+- Once Brian's wife's business Galaxy S23 (`prod-primary`, `RFCW20HDZ9W`) reconnects to Wi-Fi and Operator Brian authorizes pushing, install `app/build/outputs/apk/debug/aim-recorder-v1.1.1-debug.apk` (or signed `v1.1.1` release APK if freshly installing, preserving signing cert consistency) while preserving `enabled_accessibility_services` via `AimCallListenerService.ADB_ENABLE_COMMAND`.
 
 ---
 
-## 3. DETAILED ANALYSIS / BREAKDOWN (CURRENT `v1.1.0` ARCHITECTURE SNAPSHOT)
-1. **All 6 Codified Roadmap Issues Closed (`#1 → #6`):**
-   - **Capture & DSP (`:app`):** `AimCallListenerService`, `TelephonyCallMonitor`, `VoipCallDetector`, `RecordingForegroundService`, split `-18 LUFS` Call/VoIP vs Field Memo `AudioDspPipeline`, `PreRollRingBuffer` (`30s/60s/180s`), `ShakeToMarkDetector`, `SilenceSkipVadProcessor`, `AudioInputRouter`, `AacM4aEncoder` (default `48 kbps / 32 kHz`), `OpusOggEncoder`, pure-JVM `FlacEncoder`.
-   - **Studio Non-Destructive Editor (`v1.1.0`):** `AudioClipDecoder` (native `MediaExtractor` + `MediaCodec`, zero FFmpeg), pure-JVM `AudioClipEditor` (Trim / Cut Middle / Multi-Clip Splice with `15 ms` linear crossfade + linear resampling + deterministic `bookmarks[]` offset remapping), and `StudioEditEngine` writing derived recordings with `derived_from_sha256` and fresh provenance seals while preserving sealed originals.
-   - **Feed, Vault & Provenance:** `RecordingDateGrouper` (`TODAY / YESTERDAY / Date`, toggleable via `group_feed_by_date`), confirmation-guarded `deleteRecordingExplicitly`, `BiometricPrompt` App & Private Vault lock (`fragment-ktx:1.8.6` pinned), `ProvenanceChainLedger` (`prev_sha256`), `AesGcmEnvelope` (`AIMV1`), and WebDAV / AWS SigV4 S3 `SyncDestination`.
-   - **Wear OS Companion (`:wear-protocol` + `:wear`):** Zero-Play-Services Bluetooth RFCOMM companion (`com.aim.recorder.wear`, `minSdk=30`) with offline wrist `AAC-LC 48k` recorder, ProtoLayout Quick Tile, and live call remote.
-2. **Version Bump Checklist (5 Locations on Every Future Release):**
-   - `app/build.gradle.kts` (`versionCode` + `versionName`), `wear/build.gradle.kts` (`versionCode` + `versionName`), `MainActivity.kt` top pill, `SettingsScreen.kt` Coffee card, and `SidecarMetadataV2.RECORDER_VERSION` in `SidecarMetadataModels.kt` (+ `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`).
+## 3. DETAILED ANALYSIS / BREAKDOWN (CURRENT `v1.1.1` ARCHITECTURE SNAPSHOT)
+1. **All 16 GitHub Issues Closed (`#1 → #16`, `101/101` Pure-JVM Tests Green):**
+   - **Capture & 4-Stage Mastering DSP (`:app`):** `AimCallListenerService` + pure-JVM `AccessibilityServiceListMerger` (`ADB_ENABLE_COMMAND`), `TelephonyCallMonitor`, `VoipCallDetector`, `RecordingForegroundService`, `TwoPassCallMasterer` + `WienerSpectralDenoiser` (4-stage K-weighted `-19.5 LUFS` bilateral call masterer + `1.65 kHz` spectral-tilt EQ + `512`-pt Wiener denoiser) vs real-time Studio Memo `AudioDspPipeline`, `PreRollRingBuffer` (`30s/60s/180s`), `ShakeToMarkDetector`, `SilenceSkipVadProcessor`, `AudioInputRouter`, `AacM4aEncoder` (`48 kbps / 32 kHz`), `OpusOggEncoder`, pure-JVM `FlacEncoder`.
+   - **Studio Non-Destructive Editor (`v1.1.0`–`v1.1.1`):** `AudioClipDecoder` (native `MediaExtractor` + `MediaCodec`, zero FFmpeg), pure-JVM `AudioClipEditor` (Trim / Cut Middle / Multi-Clip Splice with `15 ms` linear crossfade + linear resampling + deterministic `bookmarks[]` offset remapping), and `StudioEditEngine` writing derived recordings with `derived_from_sha256`, inherited `vaultLocked`, and fresh provenance seals.
+   - **Feed, Vault, Keystore & Provenance:** `RecordingDateGrouper` (`TODAY / YESTERDAY / Date`), confirmation-guarded `deleteRecordingExplicitly` writing signed `.props/.chain_tombstones.json` records, `BiometricPrompt` App & Private Vault lock (`ON_STOP` auto-re-lock + Studio Vault isolation, `fragment-ktx:1.8.6` pinned), `ProvenanceChainLedger`, `SecretProtector` (`AndroidKeyStore` `aimks1:`), `AesGcmEnvelope` (`AIMV1`), and fail-closed `StandaloneSyncCoordinator` (WebDAV `MKCOL` / AWS SigV4 S3).
+   - **Wear OS Companion (`:wear-protocol` + `:wear`):** Zero-Play-Services Bluetooth RFCOMM companion (`com.aim.recorder.wear`, `minSdk=30`) with offline wrist `AAC-LC 48k` recorder, pure-JVM `WearPendingMemoQueue`, ProtoLayout Quick Tile, live call remote, and pure-JVM `WearBridgeLifecyclePolicy` Android 14/15 auto-start + Bluetooth state recovery.
+2. **Version Bump Checklist (5+1 Locations on Every Future Release):**
+   - `app/build.gradle.kts` (`versionCode` + `versionName`), `wear/build.gradle.kts` (`versionCode` + `versionName`), `MainActivity.kt` top pill, `SettingsScreen.kt` Coffee card, `SidecarMetadataV2.RECORDER_VERSION` in `SidecarMetadataModels.kt`, and `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (`<= 500` UTF-8 bytes).
 
 ---
 
@@ -103,19 +106,19 @@
 ---
 
 ## 6. KEY PATHS
-- **Project Root:** `C:\Users\kingb\aim-recorder`
-- **Constitution & Launcher:** `C:\Users\kingb\aim-recorder\AGENTS.md`, `C:\Users\kingb\aim-recorder\aim.ps1`
-- **Memory Wiki:** `C:\Users\kingb\aim-recorder\memory-wiki\index.md`, `C:\Users\kingb\aim-recorder\memory-wiki\log.md`, `C:\Users\kingb\aim-recorder\memory-wiki\pages\competitive_moat_blueprint.md`
-- **User Guide & CI:** `C:\Users\kingb\aim-recorder\docs\USER_GUIDE.md`, `C:\Users\kingb\aim-recorder\.github\workflows\ci.yml`
-- **Latest Staged APKs:** `C:\Users\kingb\aim-recorder\app\build\outputs\apk\debug\aim-recorder-v1.1.0-debug.apk` & `C:\Users\kingb\aim-recorder\wear\build\outputs\apk\debug\aim-recorder-wear-v1.1.0-debug.apk`
-- **Core Sources:** `C:\Users\kingb\aim-recorder\app\src\main\java\com\aim\recorder\` (`dsp/`, `capture/`, `codec/`, `storage/`, `calibration/`, `ui/`)
-- **Sibling Repos:** `C:\Users\kingb\aim-mobile-backup` (`v0.5.8` @ `6632236`), `aim-calendar` (WSL2 `~/aim-calendar`, `ecc019d`, `:8765/:8766`)
+- **Project Root:** `.` (repository root `aim-recorder`)
+- **Constitution & Launcher:** `AGENTS.md`, `aim.ps1` (local untracked launcher)
+- **Memory Wiki:** `memory-wiki/index.md`, `memory-wiki/log.md`, `memory-wiki/pages/competitive_moat_blueprint.md`
+- **User Guide & Workflows:** `docs/USER_GUIDE.md`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`
+- **Latest Staged APKs:** `app/build/outputs/apk/debug/aim-recorder-v1.1.1-debug.apk` & `wear/build/outputs/apk/debug/aim-recorder-wear-v1.1.1-debug.apk`
+- **Core Sources:** `app/src/main/java/com/aim/recorder/` (`dsp/`, `capture/`, `codec/`, `storage/`, `security/`, `calibration/`, `ui/`), `wear/src/main/java/com/aim/recorder/wear/`, `wear-protocol/src/main/java/com/aim/recorder/wear/protocol/`
+- **Sibling Ecosystem Repos:** `../aim-mobile-backup` (`v0.7.2` live on S23), `aim-calendar` (`~/aim-calendar`, `ecc019d`, `:8765/:8766`)
 
 ---
 
 ## 7. THE FULL PICTURE / WHAT COMES AFTER
-- All 7 codified issues (**#1 `v0.4.0` → #5 `v1.0.0`, #6 `v1.1.0`, #7 `Apache-2.0`**) are shipped, CI-verified, and live on Brian's Galaxy S23. `aim-recorder` now unifies every paywalled recorder feature plus non-destructive copy-on-edit trimming/splicing and daily feed grouping inside a single Apache-2.0-licensed, zero-Play-Services APK backed by infinite local Whisper `large-v3` + Pyannote diarization (`aim-calendar`) and instant delta backup (`aim-mobile-backup`).
-- Post-`v1.1.0` expansion paths: tag `v1.1.0` GitHub Release when ready, gather field feedback on Studio editing & Wear OS sync, or begin optional iOS companion (`aim-recorder-ios` field memo + iOS 18.1 call export) documented in `memory-wiki/pages/apple_ios_and_ecosystem_strategy.md`.
+- All 16 GitHub issues (**#1 `v0.4.0` → #5 `v1.0.0`, #6 `v1.1.0`, #7 `Apache-2.0`, #8–#11 `v1.1.1` Audit Remediation, #12 `NOTICE`, #13 `README` Banner, #14–#16 4-Stage Broadcast Call Mastering**) are shipped, CI-verified (`101/101` pure-JVM tests), and live on Brian's Galaxy S23 (`versionCode=14`, `v1.1.1`).
+- Next expansion paths: complete `Pass 2` (`delta`) audit sign-off with `aim-auditor`, provision permanent `AIM_KEYSTORE_*` secrets & tag signed `v1.1.1` GitHub Release, upgrade `prod-primary` (`RFCW20HDZ9W`) on Wi-Fi, or begin optional iOS companion (`aim-recorder-ios` field memo + iOS 18.1 call export) documented in `memory-wiki/pages/apple_ios_and_ecosystem_strategy.md`.
 
 ---
 
@@ -128,6 +131,7 @@
 ---
 
 ## 9. IMMEDIATE NEXT STEPS
-1. Run `.\aim.ps1 doctor`, `git status -sb`, `gh issue list --repo BrianV1981/aim-recorder --state open`, and `aim-mail check aim-recorder --json`.
-2. Spawn the isolated worktree for **Phase 4 (Issue #11)** via `.\aim.ps1 fix 11` and implement `REC-004`, `REC-007`, `REC-009`, `REC-010` (`v1.1.1` / `versionCode=14` across all 5+1 locations, fail-closed `release.yml`, Obtainium regex exclusion of `unsigned`, append-safe ADB snippet, `README.md` & `docs/USER_GUIDE.md` updates, `-Xmx4096m` in `gradle.properties`, `/artifacts/` in `.gitignore`) with `98+/98+` pure-JVM tests passing and `0` Kotlin warnings, promote (`..\..\aim.ps1 promote`), install `aim-recorder-v1.1.1-debug.apk` on `dev-phone` (`RFCW21FWELN`), scrub hardcoded host paths in tracked `HANDOFF.md` & `memory-wiki/log.md` + prune `origin/archive-fix/*` branches (`REC-011`), coordinate `AIM_KEYSTORE_B64` / unsigned release asset cleanup with Operator Brian if secrets are not yet set, dispatch `Pass 2` `delta` audit to `aim-auditor`, close **Issue #11**, and execute `/aim-handoff`.
-3. Once wife's business S23 `prod-primary` (`RFCW20HDZ9W`) reconnects to Wi-Fi (when authorized by Operator), upgrade `RFCW20HDZ9W` to the latest `aim-recorder` APK while preserving `enabled_accessibility_services` (`@($cur -split ':')`).
+1. Run `.\aim.ps1 doctor`, `git status -sb`, `gh issue list --repo BrianV1981/aim-recorder --state open`, and `aim-mail inbox aim-recorder --state active` to review `aim-auditor`'s `Pass 2` (`delta`) verification audit report.
+2. Coordinate with Operator Brian to configure `AIM_KEYSTORE_B64`, `AIM_KEYSTORE_PASSWORD`, `AIM_KEY_ALIAS`, and `AIM_KEY_PASSWORD` secrets on `BrianV1981/aim-recorder` (with an encrypted offline keystore backup), then tag & push `v1.1.1` to publish the signed Phone + Wear GitHub Release.
+3. Once wife's business S23 `prod-primary` (`RFCW20HDZ9W`) reconnects to Wi-Fi (when authorized by Operator), upgrade `RFCW20HDZ9W` to `v1.1.1` while preserving `enabled_accessibility_services` (`AimCallListenerService.ADB_ENABLE_COMMAND`).
+4. Note for future worktree promotions (`REC-011`): after any `..\..\aim.ps1 promote`, delete the temporary `origin/archive-fix/*` backup branch so `main` stays the sole public branch on GitHub.
