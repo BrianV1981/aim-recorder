@@ -398,7 +398,7 @@ private fun AimRecorderAppShell(
                         AimMonospacePill(
                             text = when {
                                 telemetry.isMasteringAudio -> "MASTERING"
-                                telemetry.status == CaptureStatus.IDLE -> "v1.1.0"
+                                telemetry.status == CaptureStatus.IDLE -> "v1.1.1"
                                 telemetry.status == CaptureStatus.PRE_ROLL_ARMED -> "PRE-ROLL"
                                 else -> telemetry.status.name
                             },

@@ -1,4 +1,4 @@
-# A.I.M. Recorder (`com.aim.recorder`) — `v1.0.0`
+# A.I.M. Recorder (`com.aim.recorder`) — `v1.1.1`
 
 **Own your audio. Zero ads. Zero paywalls. Zero Google Play Services.**
 
@@ -8,27 +8,37 @@ A.I.M. Recorder is an open-source (Apache-2.0), single-APK Android **Call, VoIP,
 
 ## Why A.I.M. Recorder Exists
 
-Play Store call recorders are forced into broken 2-APK Helper workarounds, ad/tracker bloat (`AD_ID`), narrowband `8 kHz .amr` audio, and `$10–$240/yr` subscriptions for basic features like widgets, shake-to-mark, geotagging, silence skipping, biometric lock, and watch capture. **A.I.M. Recorder ships all of them free, open-source, and completely offline-first:**
+Play Store call recorders are forced into broken 2-APK Helper workarounds, ad/tracker bloat (`AD_ID`), narrowband `8 kHz .amr` audio, and `$10–$240/yr` subscriptions for basic features like widgets, shake-to-mark, geotagging, silence skipping, non-destructive trimming/splicing, biometric lock, and watch capture. **A.I.M. Recorder ships all of them free, open-source, and offline-first:**
 
-| Capability | A.I.M. Recorder `v1.0.0` (Apache-2.0) | Typical Paid Competitors |
+| Capability | A.I.M. Recorder `v1.1.1` (Apache-2.0) | Typical Paid Competitors |
 |---|---|---|
 | **Single-APK Call & VoIP Capture** | Native `AimCallListenerService` (`TYPE_WINDOW_STATE_CHANGED` only, `canRetrieveWindowContent=false`) | Split 2-APK Play Store Helper hack |
-| **Whisper-First Real-Time DSP** | Pure-Kotlin 80 Hz HPF + split `-18 LUFS` Call AGC / Studio Memo AGC + `tanh` limiter (`+12.8%–13.9%` more diarized words vs. 8 kHz `.amr`) | Raw narrowband 8 kHz `.amr` |
+| **4-Stage Broadcast Call Mastering & Studio DSP** | Clean linear `80 Hz` HPF call capture → post-hangup ITU-R BS.1770 K-weighted bilateral turn balancer (`-19.5 LUFS`, SNR-guarded), dynamic `1.65 kHz` spectral-tilt EQ, and pure-JVM `512`-pt Wiener denoiser (`+12.8%–13.9%` more diarized words vs. `8 kHz .amr`); crisp real-time `+14 dB` Studio Memo AGC | Raw narrowband 8 kHz `.amr` |
+| **Non-Destructive Studio Editor & Splicer** | Native zero-FFmpeg `MediaExtractor`/`MediaCodec` Trim, Cut Middle & Multi-Clip Splice (`15 ms` crossfade, exact `bookmarks[]` offset remapping, `derived_from_sha256` lineage & Vault inheritance) | Desktop export or paid IAP |
+| **Feed Date Dividers & Provenance Tombstones** | Chronological `TODAY / YESTERDAY / Date` Feed grouping + confirmation-guarded manual delete writing signed `.props/.chain_tombstones.json` records (zero silent auto-deletes) | Flat unindexed file list |
 | **Multi-Codec Pro Audio** | Locked default `AAC-LC (.m4a @ 48 kbps / 32 kHz)` + `Opus (.ogg @ 24k)` + pure-Kotlin RFC 9639 lossless `FLAC (.flac)` | Paywalled IAP |
 | **Pre-Roll "Audio Dashcam"** | `30s / 60s / 180s` circular PCM-16 RAM buffer (`0` flash wear until Save) + seamless call preemption | `$5–$30` separate app |
-| **Instant Triggers & Widgets** | Shake-to-Mark haptic bookmarks, `1×1` & `4×1` 6-theme Home Widgets, Quick Tile, Public Automation Intent API (Tasker, MacroDroid, Bluetooth buttons, Android Auto) | `$5–$30/yr` paywall |
+| **Instant Triggers & Widgets** | Shake-to-Mark haptic bookmarks, `1×1` & `4×1` 6-theme Home Widgets, Quick Tile, opt-in token-guarded Public Automation Intent API (Tasker, MacroDroid, Bluetooth buttons, Android Auto) | `$5–$30/yr` paywall |
 | **Field Evidence & Studio Pro** | Opt-in one-shot GPS Geotagging (`Schema v2.1`), timestamped job-site photo attachments (`.props/media/*.jpg`), pure-JVM Silence Skipping VAD, USB-C/BT external mic routing | `$10–$30/yr` paywall |
-| **Zero-Trust Privacy & Provenance** | Local `BiometricPrompt` App & Private Vault lock, SHA-256 tamper-evident provenance hash chain + verifier, optional standalone WebDAV/S3 export with `AES-256-GCM` | Paid lock; zero provenance chain |
-| **Wear OS Companion (`:wear`)** | Standalone offline wrist recorder + ProtoLayout Quick Tile + live phone-call remote over 100% FOSS Bluetooth RFCOMM | `$5–$100/yr` SaaS |
+| **Zero-Trust Privacy & Provenance** | Local `BiometricPrompt` App & Private Vault lock (`ON_STOP` auto-re-lock + Studio Vault isolation), SHA-256 tamper-evident provenance hash chain + verifier, hardware-backed `AndroidKeyStore` (`aimks1:`) secret encryption, fail-closed `AES-256-GCM` WebDAV/S3 export | Paid lock; zero provenance chain |
+| **Wear OS Companion (`:wear`)** | Standalone offline wrist recorder + ProtoLayout Quick Tile + live phone-call remote over 100% FOSS Bluetooth RFCOMM with Android 14/15 auto-reconnect | `$5–$100/yr` SaaS |
 | **Telemetry, Ads & Play Services** | **Zero** (`0` ads, `0` trackers, `0` Play Services — F-Droid reproducible ready) | Ad SDKs + cloud lock-in |
 
 ---
 
 ## Install & Distribution
 
-- **GitHub Releases (Direct Sideload + Verified Checksums):** Download `aim-recorder-v1.0.0-*.apk` (and optional `aim-recorder-wear-v1.0.0-*.apk`) from [GitHub Releases](https://github.com/BrianV1981/aim-recorder/releases) and verify against `SHA256SUMS.txt`.
+- **GitHub Releases (Direct Sideload + Verified Checksums):** Download `aim-recorder-v1.1.1-*.apk` (and optional `aim-recorder-wear-v1.1.1-*.apk`) from [GitHub Releases](https://github.com/BrianV1981/aim-recorder/releases) and verify against `SHA256SUMS.txt`.
 - **Obtainium (Automatic GitHub Updates):** Import [distribution/obtainium-aim-recorder.json](distribution/obtainium-aim-recorder.json) (Phone) or [distribution/obtainium-aim-recorder-wear.json](distribution/obtainium-aim-recorder-wear.json) (Wear OS).
 - **F-Droid Metadata:** Complete reproducible Fastlane metadata lives in [fastlane/metadata/android/en-US/](fastlane/metadata/android/en-US/) with `dependenciesInfo` disabled and zero proprietary blobs.
+
+### Network & Permission Transparency (`android.permission.INTERNET`)
+
+A.I.M. Recorder is **100% offline-first by default** and makes **zero** network requests unless you explicitly enable an opt-in network feature:
+1. **Standalone WebDAV / S3-Compatible Cloud Sync (`Settings → Vault`):** Connects solely to the self-hosted WebDAV (Nextcloud/Synology) or S3-Compatible (Cloudflare R2/MinIO/Backblaze B2/AWS S3) endpoint URL you configure, with fail-closed client-side `AES-256-GCM` (`.aimenc`) encryption and credentials sealed under hardware-backed `AndroidKeyStore` (`aimks1:`).
+2. **Opt-In One-Shot Reverse `Geocoder` (`Settings → Capture`):** Resolves a coarse street/city label strictly at recording start when `Opt-In GPS Geotagging` is turned on.
+
+There are **zero** analytics SDKs, **zero** crash-reporting beacons, **zero** ad identifiers (`AD_ID`), and **zero** Google Play Services dependencies in `:app`, `:wear`, or `:wear-protocol`.
 
 ---
 
@@ -36,11 +46,11 @@ Play Store call recorders are forced into broken 2-APK Helper workarounds, ad/tr
 
 - **`:app` (`com.aim.recorder`, `minSdk 24`, `targetSdk 36`):** 100% Kotlin + Jetpack Compose with 6 canonical A.I.M. themes (`Emerald Matrix`, `Pure OLED Black`, `Daylight Crisp`, `Classic AIM Navy`, `Cyber Amethyst`, `Tactical Amber`) and press-any-button Matrix scramble.
 - **`:wear-protocol` (Pure JVM):** Length-prefixed CRC-32 framed protocol shared by phone and watch for chunked wrist memo sync and live phone-call remote control.
-- **`:wear` (`com.aim.recorder.wear`, `minSdk 30`, `targetSdk 36`):** Compose for Wear OS companion app (Pure OLED Black + Emerald Matrix) with offline `AAC-LC 48k` capture, ProtoLayout Quick Tile, and FOSS Bluetooth RFCOMM phone bridge.
+- **`:wear` (`com.aim.recorder.wear`, `minSdk 30`, `targetSdk 36`):** Compose for Wear OS companion app (Pure OLED Black + Emerald Matrix) with offline `AAC-LC 48k` capture, atomic offline transfer queue, ProtoLayout Quick Tile, and FOSS Bluetooth RFCOMM phone bridge.
 
 ### Open Storage & A.I.M. Ecosystem Pipeline
 
-Recordings write atomically to `/storage/emulated/0/Documents/AIMRecorder/All/` with Schema `v2.1` `.props/<stem>.json` sidecars (`sha256`, `provenance`, `location`, `bookmarks[]`, `notes`) and `.props/media/*.jpg` evidence photos:
+Recordings write atomically to `/storage/emulated/0/Documents/AIMRecorder/All/` with Schema `v2.0 / v2.1` `.props/<stem>.json` sidecars (`sha256`, `provenance`, `derived_from_sha256`, `vault_locked`, `location`, `bookmarks[]`, `notes`) and `.props/media/*.jpg` evidence photos:
 
 1. **[`aim-recorder`](https://github.com/BrianV1981/aim-recorder)** captures Whisper-first `.m4a`/`.ogg`/`.flac` audio + `.props` sidecars and broadcasts `com.aim.recorder.ACTION_RECORDING_FINALIZED`.
 2. **[`aim-mobile-backup`](https://github.com/BrianV1981/aim-mobile-backup)** instantly bundles new recordings, sidecars, and SMS/MMS/RCS deltas into encrypted Delta ZIP archives.
@@ -54,13 +64,13 @@ Recordings write atomically to `/storage/emulated/0/Documents/AIMRecorder/All/` 
 # Run all pure-JVM unit tests across :wear-protocol, :app, and :wear
 ./gradlew :wear-protocol:test :app:testDebugUnitTest :wear:testDebugUnitTest
 
-# Assemble Phone + Wear OS APKs
-./gradlew :app:assembleDebug :wear:assembleDebug
+# Assemble Phone + Wear OS APKs and run Release Lint
+./gradlew :app:assembleDebug :wear:assembleDebug :app:lintVitalRelease :wear:lintVitalRelease
 ```
 
 ## Documentation
 
-- [Sovereign User Guide](docs/USER_GUIDE.md) — 60-second setup, DSP profiles, Pre-Roll Dashcam, Automation Intents, Field Evidence, Privacy Vault & Wear OS pairing.
+- [Sovereign User Guide](docs/USER_GUIDE.md) — 60-second append-safe ADB setup, 4-Stage Call Mastering vs. Studio DSP, Pre-Roll Dashcam, Non-Destructive Studio Editor, Opt-In Automation Intents, Field Evidence, Privacy Vault & Wear OS pairing.
 - [Empirical Audio Benchmarks](docs/BENCHMARKS.md) — Live Galaxy S23 Whisper/Pyannote A/B word recovery vs. TalkerACR, codec sizing, and Pre-Roll RAM math.
 - [Competitive Paywall Audit & Sovereign Moat Blueprint](memory-wiki/pages/competitive_moat_blueprint.md)
 

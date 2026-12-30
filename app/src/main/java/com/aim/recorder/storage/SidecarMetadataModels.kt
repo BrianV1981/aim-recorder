@@ -174,7 +174,7 @@ data class SidecarMetadataV2(
         const val SCHEMA_VERSION_V2 = "2.0"
         const val SCHEMA_VERSION_V2_1 = "2.1"
         const val RECORDER_ID = "aim-recorder"
-        const val RECORDER_VERSION = "1.1.0"
+        const val RECORDER_VERSION = "1.1.1"
         private val SHA256_HEX_REGEX = Regex("^[0-9a-f]{64}$")
     }
 }

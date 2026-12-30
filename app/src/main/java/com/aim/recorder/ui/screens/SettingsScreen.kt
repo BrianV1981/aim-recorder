@@ -956,7 +956,7 @@ private fun GuideAndThemeTab(
     }
 
     AimCoffeeSupportCard(
-        appTitleAndVersion = "A.I.M. RECORDER · v1.1.0 · Apache-2.0",
+        appTitleAndVersion = "A.I.M. RECORDER · v1.1.1 · Apache-2.0",
         description = "Built in the open for sovereign personal infrastructure. Free forever with zero subscriptions — buy Brian a coffee to fuel the A.I.M. Ecosystem.",
         onOpenCoffee = { openUrl("https://buymeacoffee.com/brianv1981") },
         onOpenGithub = { openUrl("https://github.com/BrianV1981/aim-recorder") },
@@ -969,23 +969,23 @@ private fun GuideAndThemeTab(
 
         GuideBlock(
             title = "1. Quick Start (Single-APK, Zero Ads)",
-            body = "Open the Calibrate tab and confirm all 4 green badges (Mic & Phone, All Files, Accessibility, Battery Unrestricted). No second Helper APK is ever needed."
+            body = "Open the Calibrate tab and confirm all 4 green badges (Mic & Phone, All Files, Accessibility, Battery Unrestricted). The clipboard ADB one-liner safely appends A.I.M. Accessibility without overwriting existing services."
         )
         GuideBlock(
-            title = "2. Crystal-Clear Calls & Bluetooth Reality",
-            body = "Non-root Android 10-15 allows concurrent call recording via handset earpiece or speakerphone when Accessibility is active. Two-way Bluetooth headset recording is blocked by Android's SCO stack on non-root phones. Run the 10-second Calibration Wizard once to lock your phone's best AudioSource and AGC lift."
+            title = "2. 4-Stage Broadcast Call Mastering & Bluetooth Reality",
+            body = "Cellular and VoIP calls spool clean linear 80 Hz HPF PCM-16 live, then run post-hangup ITU-R BS.1770 K-weighted bilateral turn leveling (-19.5 LUFS), dynamic 1.65 kHz spectral-tilt EQ, and 512-pt Wiener denoising before encoding. Two-way Bluetooth SCO capture remains restricted on non-root Android 10-15; use handset earpiece or speakerphone."
         )
         GuideBlock(
-            title = "3. Pre-Roll Audio Dashcam & Shake-to-Mark",
-            body = "Arm the Pre-Roll Dashcam (30s/60s/180s) in Studio or via the 4×1 widget to continuously buffer PCM-16 in RAM with zero disk wear — tap Save Last Ns after a great idea or quote to retroactively encode and keep recording live. Shake your phone mid-call or mid-memo for an eyes-free haptic bookmark."
+            title = "3. Pre-Roll Dashcam, Shake-to-Mark & Non-Destructive Studio Editor",
+            body = "Arm the Pre-Roll Dashcam (30s/60s/180s) in RAM with zero disk wear, shake mid-call for eyes-free haptic bookmarks, or trim, cut, and splice clips non-destructively in Studio (saving derived files with remapped bookmarks and derived_from_sha256 lineage)."
         )
         GuideBlock(
             title = "4. Field Evidence, VAD, External Mics & Multi-Codec",
-            body = "Opt into one-shot GPS geotagging (Schema v2.1) and snap timestamped job-site evidence photos in Studio or Feed (.props/media/*.jpg). Enable Silence Skipping VAD in DSP for long lectures, route USB-C/Bluetooth mics for Field Memos, and choose AAC-LC 48k (default), Opus 24k (.ogg), or lossless FLAC (.flac)."
+            body = "Opt into one-shot GPS geotagging (Schema v2.1) and snap timestamped job-site evidence photos in Studio or Feed (.props/media/*.jpg). Enable Silence Skipping VAD in DSP, route USB-C/Bluetooth mics for Field Memos, and choose AAC-LC 48k (default), Opus 24k (.ogg), or lossless FLAC (.flac)."
         )
         GuideBlock(
-            title = "5. Zero-Trust Privacy Vault & Provenance Chain",
-            body = "Enable Biometric App Lock or mark individual recordings as Vault-protected in Feed (hidden until unlocked, excluded from external sync by default). New recordings are cryptographically linked in a SHA-256 hash chain verifiable anytime in Settings → Vault, with optional encrypted WebDAV/S3 standalone export."
+            title = "5. Zero-Trust Privacy Vault, Provenance Tombstones & Network Scope",
+            body = "Biometric App & Vault locks auto-re-lock on backgrounding, and manual Feed deletes write signed tombstones so Verify Provenance Chain stays intact. INTERNET permission is strictly dormant unless you opt into standalone WebDAV/S3 sync (with fail-closed AES-256-GCM) or one-shot reverse Geocoder — zero telemetry, zero ads, zero Play Services."
         )
     }
 }

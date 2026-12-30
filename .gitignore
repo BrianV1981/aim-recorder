@@ -5,6 +5,7 @@
 /aim.cmd
 /workspace/
 /archive/
+/artifacts/
 
 # Android / Gradle
 *.iml

@@ -156,9 +156,9 @@ class AimCallListenerService : AccessibilityService() {
         private const val TAG = "AimCallListenerService"
         private const val VOIP_POLL_INTERVAL_MS = 1_200L
         private const val VOIP_IDLE_WINDOW_CHECKS = 20 // ~24s lightweight check window after VoIP app opens
-        const val COMPONENT_FLATTENED = "com.aim.recorder/.capture.AimCallListenerService"
-        const val ADB_ENABLE_COMMAND =
-            "adb shell settings put secure enabled_accessibility_services $COMPONENT_FLATTENED"
+        const val COMPONENT_FLATTENED = AccessibilityServiceListMerger.COMPONENT_SHORT
+        const val COMPONENT_FULL = AccessibilityServiceListMerger.COMPONENT_FULL
+        const val ADB_ENABLE_COMMAND = AccessibilityServiceListMerger.APPEND_SAFE_ADB_COMMAND
 
         fun isEnabledInSystemSettings(context: Context): Boolean {
             val enabled = Settings.Secure.getString(
@@ -166,12 +166,12 @@ class AimCallListenerService : AccessibilityService() {
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
             ) ?: return false
 
-            val expectedShort = COMPONENT_FLATTENED
             val expectedFull = ComponentName(context, AimCallListenerService::class.java).flattenToString()
-            return enabled.split(':').any { token ->
-                token.equals(expectedShort, ignoreCase = true) ||
-                    token.equals(expectedFull, ignoreCase = true)
-            }
+            return AccessibilityServiceListMerger.isComponentPresent(
+                enabledRaw = enabled,
+                expectedShort = COMPONENT_FLATTENED,
+                expectedFull = expectedFull
+            )
         }
     }
 }

@@ -12,8 +12,8 @@ android {
         applicationId = "com.aim.recorder"
         minSdk = 24
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.1.0"
+        versionCode = 14
+        versionName = "1.1.1"
     }
 
     // Reproducible F-Droid compliance: exclude Google Play encrypted dependency block.
@@ -22,6 +22,7 @@ android {
         includeInBundle = false
     }
 
+    val requireReleaseSigning = System.getenv("AIM_REQUIRE_RELEASE_SIGNING") == "true"
     val releaseKeystorePath = System.getenv("AIM_KEYSTORE_PATH")
     if (!releaseKeystorePath.isNullOrBlank() && file(releaseKeystorePath).exists()) {
         signingConfigs {
@@ -32,6 +33,8 @@ android {
                 keyPassword = System.getenv("AIM_KEY_PASSWORD")
             }
         }
+    } else if (requireReleaseSigning) {
+        throw GradleException("AIM_REQUIRE_RELEASE_SIGNING=true, but AIM_KEYSTORE_PATH is missing or unreadable.")
     }
 
     buildTypes {

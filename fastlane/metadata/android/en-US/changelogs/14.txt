@@ -1,0 +1,4 @@
+v1.1.1 - 4-Stage Call Mastering & Security Hardening
+- 4-Stage Broadcast Call Mastering: K-weighted bilateral turn balancer (-19.5 LUFS), dynamic 1.65 kHz spectral-tilt EQ, and pure-JVM Wiener spectral denoiser.
+- Vault & Provenance: ON_STOP Vault auto-re-lock, Studio Vault isolation, signed deletion tombstones, opt-in token-guarded Automation API, and AndroidKeyStore secret encryption.
+- Opt-in WebDAV/S3 standalone sync (MKCOL/SigV4) and Wear OS RFCOMM auto-recovery.
