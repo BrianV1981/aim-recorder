@@ -514,15 +514,15 @@ private fun DspSettingsTab(
             onCheckedChange = { onConfigChanged(appConfig.copy(enableHighPass = it)) }
         )
         SettingSwitchRow(
-            title = "Adaptive AGC Enabled",
-            subtitle = "Separate call (-18 LUFS target) and studio memo gain ceilings",
+            title = "Adaptive Mastering & AGC",
+            subtitle = "2-pass post-hangup -18 LUFS call mastering + live studio memo AGC",
             checked = appConfig.enableAgc,
             onCheckedChange = { onConfigChanged(appConfig.copy(enableAgc = it)) }
         )
 
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "CELLULAR / VOIP CALL AGC (+${appConfig.callAgcMaxGainDb} dB · -18 LUFS · -68/-75 dB SOFT GATE)",
+            text = "CELLULAR / VOIP 2-PASS MASTERING (MAX +${appConfig.callAgcMaxGainDb} dB · -18 LUFS LOOKAHEAD)",
             fontFamily = JetBrainsMonoFamily,
             fontSize = 10.sp,
             color = tokens.accent,

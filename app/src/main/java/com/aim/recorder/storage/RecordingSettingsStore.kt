@@ -5,6 +5,7 @@ import com.aim.recorder.capture.RecordingRulesConfig
 import com.aim.recorder.capture.RecordingSourceType
 import com.aim.recorder.capture.RuleFilterMode
 import com.aim.recorder.capture.ShakeSensitivity
+import com.aim.recorder.dsp.CallMasteringConfig
 import com.aim.recorder.dsp.DspConfig
 import com.aim.recorder.dsp.PreRollRingBuffer
 import com.aim.recorder.dsp.SilenceSkipVadConfig
@@ -44,8 +45,8 @@ data class RecorderAppConfig(
     @SerialName("enable_high_pass") val enableHighPass: Boolean = true,
     @SerialName("enable_agc") val enableAgc: Boolean = true,
     @SerialName("agc_max_gain_db") val agcMaxGainDb: Int = 14,
-    @SerialName("call_agc_max_gain_db") val callAgcMaxGainDb: Int = 34,
-    @SerialName("call_agc_profile_version") val callAgcProfileVersion: Int = 2,
+    @SerialName("call_agc_max_gain_db") val callAgcMaxGainDb: Int = 36,
+    @SerialName("call_agc_profile_version") val callAgcProfileVersion: Int = 3,
     @SerialName("enable_limiter") val enableLimiter: Boolean = true,
     @SerialName("min_duration_ms") val minDurationMs: Long = 3_000L,
     @SerialName("record_unknown_numbers") val recordUnknownNumbers: Boolean = true,
@@ -99,6 +100,46 @@ data class RecorderAppConfig(
 
             RecordingSourceType.VOICE_MEMO -> agcMaxGainDb.coerceIn(6, 20)
         }
+    }
+
+    /**
+     * Live real-time capture DSP configuration:
+     * - Cellular & VoIP calls capture clean linear audio (80 Hz HPF + 0.98 safety ceiling, ZERO live AGC)
+     *   to a crash-safe disk spool so [com.aim.recorder.dsp.TwoPassCallMasterer] can master the full
+     *   conversation with lookahead at hangup.
+     * - Field Voice Memos apply the #1-ranked instant real-time Studio profile.
+     */
+    fun toLiveCaptureDspConfig(
+        sourceType: RecordingSourceType = RecordingSourceType.VOICE_MEMO,
+        sampleRateHz: Int = resolvedCodec().defaultSampleRateHz
+    ): DspConfig {
+        return when (sourceType) {
+            RecordingSourceType.CELLULAR,
+            RecordingSourceType.VOIP -> DspConfig(
+                sampleRateHz = sampleRateHz,
+                enableHighPass = enableHighPass,
+                highPassCutoffHz = 80.0,
+                enableAgc = false,
+                enableLimiter = true,
+                limiterThreshold = 0.88f,
+                limiterCeiling = 0.98f
+            )
+
+            RecordingSourceType.VOICE_MEMO -> toDspConfig(sourceType, sampleRateHz)
+        }
+    }
+
+    fun toCallMasteringConfig(
+        sampleRateHz: Int = resolvedCodec().defaultSampleRateHz
+    ): CallMasteringConfig {
+        return CallMasteringConfig(
+            sampleRateHz = sampleRateHz,
+            targetSpeechRmsDb = -18f,
+            minGainDb = 0f,
+            maxGainDb = callAgcMaxGainDb.coerceIn(14, 38).toFloat(),
+            limiterThreshold = if (enableLimiter) 0.72f else 0.98f,
+            limiterCeiling = if (enableLimiter) 0.89f else 0.999f
+        )
     }
 
     fun toDspConfig(
@@ -182,12 +223,15 @@ class RecordingSettingsStore(
             json.decodeFromString(RecorderAppConfig.serializer(), rawText)
         }.getOrDefault(RecorderAppConfig())
 
-        val lacksCallAgcV2Key = !rawText.contains("\"call_agc_profile_version\"")
-        val needsCallAgcMigration = lacksCallAgcV2Key || decoded.callAgcProfileVersion < 2
+        val lacksCallAgcVersionKey = !rawText.contains("\"call_agc_profile_version\"")
+        val needsCallAgcMigration = lacksCallAgcVersionKey || decoded.callAgcProfileVersion < 3
         val raw = if (needsCallAgcMigration) {
+            val isLegacyDefault = (lacksCallAgcVersionKey && decoded.callAgcMaxGainDb == 28) ||
+                (!lacksCallAgcVersionKey && decoded.callAgcProfileVersion == 2 && decoded.callAgcMaxGainDb == 34) ||
+                (!lacksCallAgcVersionKey && decoded.callAgcProfileVersion < 2 && decoded.callAgcMaxGainDb == 28)
             decoded.copy(
-                callAgcMaxGainDb = if (decoded.callAgcMaxGainDb == 28) 34 else decoded.callAgcMaxGainDb,
-                callAgcProfileVersion = 2
+                callAgcMaxGainDb = if (isLegacyDefault) 36 else decoded.callAgcMaxGainDb,
+                callAgcProfileVersion = 3
             )
         } else {
             decoded

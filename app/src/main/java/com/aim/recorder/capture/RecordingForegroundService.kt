@@ -35,10 +35,12 @@ import com.aim.recorder.MainActivity
 import com.aim.recorder.R
 import com.aim.recorder.calibration.AudioSourceCandidate
 import com.aim.recorder.codec.AudioEncoderFactory
+import com.aim.recorder.codec.EncodedAudioResult
 import com.aim.recorder.dsp.AudioDspPipeline
 import com.aim.recorder.dsp.PreRollRingBuffer
 import com.aim.recorder.dsp.SilenceSkipVadConfig
 import com.aim.recorder.dsp.SilenceSkipVadProcessor
+import com.aim.recorder.dsp.TwoPassCallMasterer
 import com.aim.recorder.security.AndroidKeystoreSecretProtector
 import com.aim.recorder.security.StandaloneSyncCoordinator
 import com.aim.recorder.security.VaultFilterPolicy
@@ -51,11 +53,14 @@ import com.aim.recorder.storage.RecordingLocation
 import com.aim.recorder.storage.RecordingStorageManager
 import com.aim.recorder.storage.SidecarStorageContract
 import com.aim.recorder.ui.widget.AimRecorderWidgetProvider
+import java.io.BufferedOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.log10
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
@@ -467,18 +472,20 @@ class RecordingForegroundService : Service() {
                 }, "aim-oneshot-geo").start()
             }
 
-            val dspConfig = latestConfig.toDspConfig(
+            val isTwoPassCallSession = params.sourceType == RecordingSourceType.CELLULAR ||
+                params.sourceType == RecordingSourceType.VOIP
+            val dspConfig = latestConfig.toLiveCaptureDspConfig(
                 sourceType = params.sourceType,
                 sampleRateHz = sampleRateHz
             )
-            val effectiveAgcDb = latestConfig.effectiveAgcMaxGainDb(params.sourceType)
+            var appliedAgcDb = latestConfig.effectiveAgcMaxGainDb(params.sourceType)
             val dspPipeline = AudioDspPipeline(dspConfig)
             val encoder = AudioEncoderFactory.create(
                 requested = latestConfig.resolvedCodec(),
                 sampleRateHz = sampleRateHz
             )
             val codecProfile = encoder.codecProfile
-            val vadProcessor = if (params.sourceType == RecordingSourceType.VOICE_MEMO &&
+            val vadProcessor = if (!isTwoPassCallSession &&
                 latestConfig.silenceSkipEnabled
             ) {
                 SilenceSkipVadProcessor(
@@ -502,9 +509,20 @@ class RecordingForegroundService : Service() {
             )
 
             var encoderStarted = false
+            var callSpoolFile: File? = null
+            var callSpoolStream: BufferedOutputStream? = null
+            var spoolScratchBytes = ByteArray(0)
             try {
-                encoder.start(targetFile)
-                encoderStarted = true
+                if (isTwoPassCallSession) {
+                    val spoolDir = File(cacheDir, "call_spool").apply { mkdirs() }
+                    val spool = File(spoolDir, "${targetFile.nameWithoutExtension}.spool.pcm")
+                    if (spool.exists()) spool.delete()
+                    callSpoolFile = spool
+                    callSpoolStream = BufferedOutputStream(FileOutputStream(spool), 65_536)
+                } else {
+                    encoder.start(targetFile)
+                    encoderStarted = true
+                }
                 if (!audioRecordStarted) {
                     audioRecord.startRecording()
                     audioRecordStarted = true
@@ -514,7 +532,7 @@ class RecordingForegroundService : Service() {
                 var encodedSampleCount = 0L
 
                 val flushSamples = preRollSamplesToFlush
-                if (flushSamples != null && flushSamples.isNotEmpty()) {
+                if (!isTwoPassCallSession && flushSamples != null && flushSamples.isNotEmpty()) {
                     val chunk = ShortArray(frameSamples)
                     var offset = 0
                     while (offset < flushSamples.size) {
@@ -576,7 +594,17 @@ class RecordingForegroundService : Service() {
                     var vadSkipping = false
                     var vadSkippedMs = 0L
 
-                    if (vadProcessor != null) {
+                    if (isTwoPassCallSession) {
+                        lastMetrics = dspPipeline.processPcm16InPlace(pcmBuffer, read)
+                        val outStream = requireNotNull(callSpoolStream)
+                        spoolScratchBytes = TwoPassCallMasterer.writePcm16LeChunk(
+                            out = outStream,
+                            samples = pcmBuffer,
+                            count = read,
+                            scratchBytes = spoolScratchBytes
+                        )
+                        encodedSampleCount += read.toLong()
+                    } else if (vadProcessor != null) {
                         val vadDecision = vadProcessor.processFrame(pcmBuffer, read)
                         vadSkipping = vadDecision.isSkippingSilence
                         vadSkippedMs = vadDecision.totalSkippedMs
@@ -596,12 +624,17 @@ class RecordingForegroundService : Service() {
                         lastUiPublishMs = nowMs
                         val elapsedMs = (encodedSampleCount * 1_000L) / sampleRateHz.toLong()
                         val m = lastMetrics
+                        val uiLevel = if (isTwoPassCallSession && m != null) {
+                            ((m.inputRmsDb + 82f) / 56f).coerceIn(0.04f, 1.0f)
+                        } else {
+                            m?.normalizedLevel ?: 0.04f
+                        }
                         RecordingStateBus.onFrameTelemetry(
                             elapsedMs = elapsedMs,
                             inputRmsDb = m?.inputRmsDb ?: -96f,
                             outputRmsDb = m?.outputRmsDb ?: -96f,
-                            appliedAgcGainDb = m?.appliedAgcGainDb ?: 0f,
-                            normalizedLevel = m?.normalizedLevel ?: 0.04f,
+                            appliedAgcGainDb = if (isTwoPassCallSession) appliedAgcDb.toFloat() else (m?.appliedAgcGainDb ?: 0f),
+                            normalizedLevel = uiLevel,
                             vadSkippedMs = vadSkippedMs,
                             vadSkippingActive = vadSkipping
                         )
@@ -613,8 +646,96 @@ class RecordingForegroundService : Service() {
                 audioRecordStarted = false
 
                 val bookmarksSnapshot = RecordingStateBus.state.value.bookmarks
-                val encodedResult = encoder.finish()
-                encoderStarted = false
+
+                // Kick off Android 12+ post-hangup CallLog caller-ID query concurrently with two-pass mastering
+                // so caller-ID polling adds zero extra wall-clock latency after hangup.
+                val enrichedCallerRef = AtomicReference<Pair<String, String?>?>(null)
+                val callerLookupThread = if (params.sourceType == RecordingSourceType.CELLULAR &&
+                    params.phoneNumber.isNullOrBlank()
+                ) {
+                    Thread({
+                        enrichedCallerRef.set(resolvePostHangupCallerInfo(params.startedAtEpochMs))
+                    }, "aim-calllog-lookup").apply { start() }
+                } else {
+                    null
+                }
+
+                val encodedResult = if (isTwoPassCallSession) {
+                    runCatching { callSpoolStream?.flush() }
+                    runCatching { callSpoolStream?.close() }
+                    callSpoolStream = null
+
+                    val capturedDurationMs = (encodedSampleCount * 1_000L) / sampleRateHz.toLong()
+                    val spool = requireNotNull(callSpoolFile)
+                    val preMasterDecision = RecordingRulesEngine(latestConfig.toRulesConfig())
+                        .evaluatePostRecording(durationMs = capturedDurationMs, sourceType = params.sourceType)
+
+                    if (!preMasterDecision.shouldKeep || encodedSampleCount <= 0L || !spool.exists()) {
+                        runCatching { spool.delete() }
+                        EncodedAudioResult(
+                            file = targetFile,
+                            durationMs = capturedDurationMs,
+                            bytesWritten = 0L,
+                            sha256 = "",
+                            codec = codecProfile,
+                            bitrateBps = encoder.bitrateBps,
+                            sampleRateHz = sampleRateHz
+                        )
+                    } else {
+                        runCatching {
+                            getSystemService(NotificationManager::class.java)?.notify(
+                                NOTIFICATION_ID,
+                                buildRecordingNotification(
+                                    title = "Mastering: $peerLabel",
+                                    subtitle = "2-Pass -18 LUFS Lookahead Leveler...",
+                                    paused = false,
+                                    bookmarkCount = bookmarksSnapshot.size
+                                )
+                            )
+                        }
+                        encoder.start(targetFile)
+                        encoderStarted = true
+                        if (latestConfig.enableAgc) {
+                            val masterConfig = latestConfig.toCallMasteringConfig(sampleRateHz)
+                            val report = TwoPassCallMasterer.masterSpoolFile(
+                                rawPcm16LeFile = spool,
+                                config = masterConfig
+                            ) { masteredChunk, count ->
+                                encoder.encodePcm16(masteredChunk, count)
+                            }
+                            appliedAgcDb = report.appliedMeanSpeechGainDb.roundToInt()
+                            Log.i(
+                                TAG,
+                                String.format(
+                                    Locale.US,
+                                    "Two-pass mastered %s (%d frames): floor=%.1f dB, speechIn=%.1f dB -> speechOut=%.1f dB, meanGain=+%.1f dB",
+                                    targetFile.name,
+                                    report.frameCount,
+                                    report.measuredNoiseFloorDb,
+                                    report.measuredSpeechRmsDb,
+                                    report.outputSpeechRmsDb,
+                                    report.appliedMeanSpeechGainDb
+                                )
+                            )
+                        } else {
+                            TwoPassCallMasterer.streamRawSpoolPassthrough(
+                                rawPcm16LeFile = spool,
+                                frameSamples = frameSamples
+                            ) { rawChunk, count ->
+                                encoder.encodePcm16(rawChunk, count)
+                            }
+                            appliedAgcDb = 0
+                        }
+                        val finished = encoder.finish()
+                        encoderStarted = false
+                        runCatching { spool.delete() }
+                        finished
+                    }
+                } else {
+                    val finished = encoder.finish()
+                    encoderStarted = false
+                    finished
+                }
 
                 var finalized = storageManager.finalizeRecording(
                     encoded = encodedResult,
@@ -626,26 +747,26 @@ class RecordingForegroundService : Service() {
                         voipApp = params.voipApp,
                         startedAtEpochMs = params.startedAtEpochMs,
                         audioSourceUsed = activeSource.wireName,
-                        dspAgcDb = effectiveAgcDb,
+                        dspAgcDb = appliedAgcDb,
                         location = capturedLocation.get(),
                         enableProvenanceChain = latestConfig.provenanceChainEnabled,
                         bookmarks = bookmarksSnapshot
                     )
                 )
 
-                // Post-hangup CallLog enrichment: Android 12+ hides caller ID until CallLog inserts the row after hangup.
-                if (finalized.kept &&
-                    params.sourceType == RecordingSourceType.CELLULAR &&
-                    params.phoneNumber.isNullOrBlank()
-                ) {
-                    val enriched = resolvePostHangupCallerInfo(params.startedAtEpochMs)
-                    if (enriched != null) {
-                        finalized = storageManager.renameAndEnrichCallRecording(
-                            finalized = finalized,
-                            resolvedPhoneNumber = enriched.first,
-                            resolvedContactName = enriched.second,
-                            startedAtEpochMs = params.startedAtEpochMs
-                        )
+                // Post-hangup CallLog enrichment: join concurrent lookup thread started at hangup.
+                if (callerLookupThread != null) {
+                    runCatching { callerLookupThread.join(4_000L) }
+                    if (finalized.kept) {
+                        val enriched = enrichedCallerRef.get()
+                        if (enriched != null) {
+                            finalized = storageManager.renameAndEnrichCallRecording(
+                                finalized = finalized,
+                                resolvedPhoneNumber = enriched.first,
+                                resolvedContactName = enriched.second,
+                                startedAtEpochMs = params.startedAtEpochMs
+                            )
+                        }
                     }
                 }
 
@@ -677,6 +798,8 @@ class RecordingForegroundService : Service() {
                     Log.i(TAG, finalSummary)
                 }
             } catch (t: Throwable) {
+                runCatching { callSpoolStream?.close() }
+                runCatching { callSpoolFile?.delete() }
                 if (encoderStarted) {
                     runCatching { encoder.abort() }
                 }

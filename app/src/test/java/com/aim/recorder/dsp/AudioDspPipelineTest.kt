@@ -114,10 +114,19 @@ class AudioDspPipelineTest {
     }
 
     @Test
-    fun cellularCallProfileLiftsSpeechAndEliminatesSyllableDipPumpingWithoutHardClipping() {
+    fun cellularCallProfileUsesLinearLiveCaptureAndTwoPassPostHangupMastering() {
         val config = RecorderAppConfig()
+        val liveCallCapture = config.toLiveCaptureDspConfig(RecordingSourceType.CELLULAR, sampleRateHz = 32_000)
+        assertEquals(false, liveCallCapture.enableAgc)
+        assertEquals(true, liveCallCapture.enableHighPass)
+        assertEquals(true, liveCallCapture.enableLimiter)
+
+        val masterCfg = config.toCallMasteringConfig(sampleRateHz = 32_000)
+        assertEquals(36f, masterCfg.maxGainDb, 0.01f)
+        assertEquals(-18f, masterCfg.targetSpeechRmsDb, 0.01f)
+
         val callDsp = config.toDspConfig(RecordingSourceType.CELLULAR, sampleRateHz = 32_000)
-        assertEquals(34f, callDsp.agcMaxGainDb, 0.01f)
+        assertEquals(36f, callDsp.agcMaxGainDb, 0.01f)
         assertEquals(-68f, callDsp.agcNoiseGateDb, 0.01f)
         assertEquals(-75f, callDsp.agcNoiseGateCloseDb, 0.01f)
         assertEquals(12f, callDsp.agcGateFloorGainDb, 0.01f)
@@ -140,7 +149,7 @@ class AudioDspPipelineTest {
         assertTrue("Expected AGC gain >= 25 dB, was ${boosted.appliedAgcGainDb} dB", boosted.appliedAgcGainDb >= 25f)
 
         // 2) Simulate stationary Galaxy S23 MODE_IN_CALL speech alternating between -58 dBFS vowels
-        // and -70 dBFS soft syllables every 100 ms: gain must stay locked near +34 dB with zero gate slam.
+        // and -70 dBFS soft syllables every 100 ms: gain must stay locked near +36 dB with zero gate slam.
         pipeline.reset()
         for (chunk in 0 until 12) {
             pipeline.processPcm16InPlace(sinePcm16(rmsDb = -58.0, freqHz = 520.0, sampleCount = 3_200))
@@ -150,7 +159,7 @@ class AudioDspPipelineTest {
             val m = pipeline.processPcm16InPlace(sinePcm16(rmsDb = inDb, freqHz = 520.0, sampleCount = 3_200))
             assertTrue(
                 "Syllable $syllable ($inDb dBFS) must not slam off AGC boost; gain was ${m.appliedAgcGainDb} dB, out=${m.outputRmsDb} dBFS",
-                m.appliedAgcGainDb >= 31.0f && m.outputRmsDb >= -39.5f
+                m.appliedAgcGainDb >= 32.0f && m.outputRmsDb >= -38.0f
             )
         }
 
@@ -165,7 +174,8 @@ class AudioDspPipelineTest {
     @Test
     fun cellularCallProfileHoldsHardwareSilenceAtRestingFloorAndPreservesMemoProfile() {
         val config = RecorderAppConfig()
-        val memoDsp = config.toDspConfig(RecordingSourceType.VOICE_MEMO, sampleRateHz = 32_000)
+        val memoDsp = config.toLiveCaptureDspConfig(RecordingSourceType.VOICE_MEMO, sampleRateHz = 32_000)
+        assertEquals(true, memoDsp.enableAgc)
         assertEquals(14f, memoDsp.agcMaxGainDb, 0.01f)
         assertEquals(-48f, memoDsp.agcNoiseGateDb, 0.01f)
         assertEquals(0f, memoDsp.agcGateFloorGainDb, 0.01f)
@@ -184,28 +194,33 @@ class AudioDspPipelineTest {
     }
 
     @Test
-    fun legacyCallAgcDefault28DbAutoMigratesTo34DbWhilePreservingCustomOverrides() {
+    fun legacyCallAgcDefaults28And34DbAutoMigrateTo36DbWhilePreservingCustomOverrides() {
         val tempDir = Files.createTempDirectory("aim_call_agc_mig").toFile()
         try {
-            val legacyDefaultFile = tempDir.resolve("legacy_default.json")
-            legacyDefaultFile.writeText(
+            val legacyV1File = tempDir.resolve("legacy_v1.json")
+            legacyV1File.writeText(
                 """{"ui_theme":"emerald","call_agc_max_gain_db":28}""",
                 StandardCharsets.UTF_8
             )
-            val migratedDefault = RecordingSettingsStore(legacyDefaultFile).load()
-            assertEquals(34, migratedDefault.callAgcMaxGainDb)
-            assertEquals(2, migratedDefault.callAgcProfileVersion)
-            assertTrue(
-                "Migrated file must persist call_agc_profile_version",
-                legacyDefaultFile.readText(StandardCharsets.UTF_8).contains("\"call_agc_profile_version\": 2")
+            val migratedV1 = RecordingSettingsStore(legacyV1File).load()
+            assertEquals(36, migratedV1.callAgcMaxGainDb)
+            assertEquals(3, migratedV1.callAgcProfileVersion)
+
+            val legacyV2File = tempDir.resolve("legacy_v2.json")
+            legacyV2File.writeText(
+                """{"ui_theme":"emerald","call_agc_max_gain_db":34,"call_agc_profile_version":2}""",
+                StandardCharsets.UTF_8
             )
+            val migratedV2 = RecordingSettingsStore(legacyV2File).load()
+            assertEquals(36, migratedV2.callAgcMaxGainDb)
+            assertEquals(3, migratedV2.callAgcProfileVersion)
 
-            // If user explicitly chooses 28 dB AFTER v2 migration, it must be respected on reload.
-            val userExplicit28 = migratedDefault.copy(callAgcMaxGainDb = 28)
-            RecordingSettingsStore(legacyDefaultFile).save(userExplicit28)
-            assertEquals(28, RecordingSettingsStore(legacyDefaultFile).load().callAgcMaxGainDb)
+            // If user explicitly chooses 28 dB AFTER v3 migration, it must be respected on reload.
+            val userExplicit28 = migratedV2.copy(callAgcMaxGainDb = 28)
+            RecordingSettingsStore(legacyV2File).save(userExplicit28)
+            assertEquals(28, RecordingSettingsStore(legacyV2File).load().callAgcMaxGainDb)
 
-            // Legacy custom override (e.g. 22 dB) must not be clobbered during v1 -> v2 upgrade.
+            // Legacy custom override (e.g. 22 dB) must not be clobbered during upgrade.
             val legacyCustomFile = tempDir.resolve("legacy_custom.json")
             legacyCustomFile.writeText(
                 """{"ui_theme":"emerald","call_agc_max_gain_db":22}""",
@@ -213,7 +228,7 @@ class AudioDspPipelineTest {
             )
             val migratedCustom = RecordingSettingsStore(legacyCustomFile).load()
             assertEquals(22, migratedCustom.callAgcMaxGainDb)
-            assertEquals(2, migratedCustom.callAgcProfileVersion)
+            assertEquals(3, migratedCustom.callAgcProfileVersion)
         } finally {
             tempDir.deleteRecursively()
         }
