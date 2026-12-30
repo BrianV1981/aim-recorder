@@ -40,7 +40,8 @@ app/src/main/java/com/aim/recorder/
 ├── dsp/
 │   ├── AudioDspPipeline.kt             # Orchestrates pure-Kotlin PCM-16 frame processing + RMS dB meter
 │   ├── BiquadHighPassFilter.kt         # 80 Hz 2nd-order Butterworth HPF (kills rumble/wind/handling noise)
-│   ├── TwoPassCallMasterer.kt          # Pure-JVM 2-pass post-hangup -18 LUFS call masterer (auto noise floor, lookahead turn balancer)
+│   ├── TwoPassCallMasterer.kt          # Pure-JVM 4-stage post-hangup call masterer (K-weighted bilateral leveler + dynamic spectral tilt + SNR guard)
+│   ├── WienerSpectralDenoiser.kt       # Pure-JVM O(1) 512-pt STFT 2D broadband Wiener denoiser (-16 dB white-fuzz removal + 6.8 kHz taper)
 │   ├── AdaptiveAgcProcessor.kt         # Live dB-domain studio memo AGC (+14 dB, -48 dB gate) & soft-knee fallback
 │   └── SoftClipLimiter.kt              # Smooth tanh limiter preventing near-end clipping
 ├── codec/
