@@ -1,9 +1,9 @@
 # A.I.M. Recorder (`aim-recorder`) — Engineering Handoff
 
-> **Updated:** 2026-12-30T06:34:00-05:00
+> **Updated:** 2026-12-30T08:08:00-05:00
 > **Updated by:** Antigravity (`b4cf801b-b9ae-4201-9bcb-541d9bc54f13`)
-> **Current Baseline:** **Official Production-Signed `v1.1.1` GitHub Release LIVE (`tag v1.1.1`, Run `52721510184`, RSA-4096 cert `E2:FD:68:2E:...`) + Grade `A` Auditor-Verified (`aim-auditor@6198679`, `11/11` findings remediated) + 4-Stage Broadcast Call Mastering (`#16`, `1700fc8`)** on `BrianV1981/aim-recorder` `main` (`Apache-2.0` `LICENSE` + canonical `NOTICE`, `versionCode=14`, `versionName=1.1.1`, **`101/101`** pure-JVM tests green across `:wear-protocol` [`2`] + `:app` [`94`] + `:wear` [`5`], `0` Kotlin warnings, `:app` + `:wear` `lintVitalRelease` clean, `0` open GitHub Issues, `main` sole public branch; **installed LIVE on BOTH Galaxy S23 handsets: Brian's `dev-phone` `RFCW21FWELN` AND wife's `prod-primary` `RFCW20HDZ9W` alongside `aim-mobile-backup v0.8.0` [`versionCode=29`]**)
-> **Priority Mission:** All `v1.1.1` roadmap, audit, release-signing, and dual-handset fleet upgrades (`dev-phone` + `prod-primary`) are 100% complete — gather real-world field feedback on 4-Stage Broadcast Call Mastering & Wear OS sync, optionally execute `.aimprofile` release-key cutover for Obtainium auto-updates whenever desired, and back up `~/.aim/signing/` offline
+> **Current Baseline:** **Official Production-Signed `v1.1.1` GitHub Release LIVE (`tag v1.1.1`, Run `52721510184`, RSA-4096 cert `E2:FD:68:2E:...`) + Grade `A` Auditor-Verified (`aim-auditor@6198679`, `11/11` findings remediated) + 4-Stage Broadcast Call Mastering (`#16`, `1700fc8`)** on `BrianV1981/aim-recorder` `main` (`Apache-2.0` `LICENSE` + canonical `NOTICE`, `versionCode=14`, `versionName=1.1.1`, **`101/101`** pure-JVM tests green across `:wear-protocol` [`2`] + `:app` [`94`] + `:wear` [`5`], `0` Kotlin warnings, `:app` + `:wear` `lintVitalRelease` clean, `0` open GitHub Issues, `main` sole public branch; **installed LIVE on BOTH Galaxy S23 handsets: Brian's `dev-phone` `RFCW21FWELN` AND wife's `prod-primary` `RFCW20HDZ9W` alongside `aim-mobile-backup v0.8.0` [`versionCode=29`]**; local 6-generation Dual-Phone Audio Evolution Showcase preserved under gitignored `artifacts/showcase_dual_phone_evolution/`)
+> **Priority Mission:** All `v1.1.1` roadmap, audit, release-signing, and dual-handset fleet upgrades (`dev-phone` + `prod-primary`) are 100% complete — gather real-world field feedback on `v1.1.1` 4-Stage Broadcast Call Mastering, publish the 6-generation audio showcase to a future `aim-ecosystem` site or `README.md` once Operator Brian finishes reviewing the full local audio, optionally execute `.aimprofile` release-key cutover for Obtainium auto-updates, and back up `~/.aim/signing/` offline
 > **Operator:** Brian (`@BrianV1981`)
 
 ---
@@ -36,6 +36,7 @@
 | `cc801e7b` / 4-Stage Broadcast Mastering & Wiener Denoiser (`1700fc8`) | Closed **Issue #16** — following live 9m 33s speakerphone field validation (`20.0 dB` K-weighted speakerphone imbalance → **`2.3 dB`**, `-16.0 dB` white-fuzz removal), upgraded `TwoPassCallMasterer.kt` & added pure-JVM `O(1)` streaming `WienerSpectralDenoiser.kt`: (1) ITU-R BS.1770 K-weighted loudness & `2.2 kHz`/`210 Hz` spectral-tilt sidechain, (2) 1D Gaussian bilateral turn leveler (`-6..+46 dB` `v4` default, SNR-guarded `noiseFloor + gain <= -34 dBFS` for loud job sites), (3) per-turn `1.65 kHz` dynamic spectral-tilt high-shelf (`-4..+4 dB` taming speakerphone glare while adding distant room vocal presence), (4) `512`-pt STFT 2D (`freq P35 × time P25`) Wiener spectral denoiser + `6.8 kHz` ultrasonic hiss taper + live `"MASTERING"` UI banner; **`89/89` tests**, `0` warnings, **installed LIVE on Brian's S23 `RFCW21FWELN`** | ✅ RESOLVED |
 | `b4cf801b` / `v1.1.1` Phase 3 (`6b24470`) | Closed **Issue #10 (`REC-008`)** — added pure-JVM `WearBridgeLifecyclePolicy` gating Android 14/15-safe idempotent auto-start of `WearCompanionBridgeService` from `AimCallListenerService.onServiceConnected()` & `MainActivity.onCreate()`, added dynamic `BluetoothAdapter.ACTION_STATE_CHANGED` RFCOMM server-socket park/re-bind recovery + bounded accept retry, locked watch-memo `StandaloneSyncCoordinator` parity tests, extracted pure-JVM `:wear` `WearPendingMemoQueue` + added `WearStateBusTest` & `WearPendingMemoQueueTest` + `:wear` CI report upload; **`98/98` tests** (`2` `:wear-protocol` + `91` `:app` + `5` `:wear`), `0` warnings, CI green (`52709618927`), **installed LIVE on Brian's S23 `RFCW21FWELN`** | ✅ RESOLVED |
 | `b4cf801b` / `v1.1.1` Phase 4, Grade `A` Audit, Signed Release & Fleet Upgrade (`90c4197`, `tag v1.1.1`, `aim-auditor@6198679`) | Closed **Issue #11 (`REC-004`, `REC-007`, `REC-009`, `REC-010`, `REC-011`)**, verified **Grade `C+ → A`** (`aim-auditor`), provisioned RSA-4096 signing custody (`~/.aim/signing/android/aim-recorder/` + `AIM_KEYSTORE_*` secrets), published official production-signed **`v1.1.1` GitHub Release** (`Run 52721510184`), and upgraded **both** `dev-phone` (`RFCW21FWELN`) and wife's `prod-primary` (`RFCW20HDZ9W`) live to `aim-recorder v1.1.1` (`versionCode=14`) + `aim-mobile-backup v0.8.0` (`versionCode=29`) | ✅ RESOLVED |
+| `b4cf801b` / 6-Generation Dual-Phone Audio Showcase (`artifacts/showcase_dual_phone_evolution/`) | Built & verified benign dual-handset Galaxy S23 WebAudio 6-track zero-latency switchboard (`index.html`, `18/18` inline 24 kHz PCM buffers across 3 benign clips + full `2m 41s` `.wav`/`.m4a` masters + `SHOWCASE_REPORT.md`): `TalkerACR` (`10.5–24.7 dB` gap) → `A.I.M. v1` (`3 ms` hard-gate) → `1-Pass Soft-Knee` (`#14`, `26.6 dB` gap) → `2-Pass With White Fuzz` (`#15`, `-43.3 dB` `>3.8 kHz` fuzz) → **`v1.1.1` Wiener Master (`#16`, `1.2 dB` speaker gap, `98.2%` audible, `-14.6 dB` white-fuzz removal)**; preserved gitignored locally pending Operator full-audio review | ✅ RESOLVED |
 
 ---
 
@@ -45,7 +46,7 @@
 - **Locked Default Codec:** **`AAC-LC (.m4a, 48 kbps, 32 kHz mono)`** with split DSP profiles:
   - **Cellular / VoIP Calls (4-Stage Post-Hangup Broadcast Mastering, `#16`):** Clean linear `80 Hz` HPF PCM-16 spooled to disk during the call → at hangup (`TwoPassCallMasterer` + `WienerSpectralDenoiser` in `O(1)` PCM RAM): (1) ITU-R BS.1770 K-weighted loudness & spectral-tilt Pass 1 scan, (2) 1D Gaussian bilateral turn leveler (`-19.5 LUFS` K-weighted target, `-6..+46 dB` `v4` default `14..50 dB` with `noiseFloor + gain <= -34 dBFS` noisy-environment SNR guard), (3) per-turn `1.65 kHz` dynamic high-shelf (`±4.0 dB` de-harshing speakerphone glare & lifting room consonant clarity), and (4) `512`-pt STFT 2D (`freq P35 × time P25`) Wiener spectral denoiser (`-16 dB` white-fuzz removal + `6.8 kHz` ultrasonic hiss taper + `0.89` `tanh` ceiling) before `ProvenanceChainLedger` sealing and `AimBackupHandshake`.
   - **Field Voice Memos:** Crisp real-time studio profile (`+14 dB` max AGC, `-48 dBFS` gate — untouched #1 winner).
-- **Canonical Storage:** `/storage/emulated/0/Documents/AIMRecorder/All/` + `.props/<stem>.json` (Schema `v2.0 / v2.1` + TalkerACR aliases) → instant broadcast `com.aim.recorder.ACTION_RECORDING_FINALIZED` to `com.aim.mobilebackup` (`v0.7.2` live on S23) → `aim-calendar` (`ecc019d`, `:8765` / `:8766`).
+- **Canonical Storage:** `/storage/emulated/0/Documents/AIMRecorder/All/` + `.props/<stem>.json` (Schema `v2.0 / v2.1` + TalkerACR aliases) → instant broadcast `com.aim.recorder.ACTION_RECORDING_FINALIZED` to `com.aim.mobilebackup` (`v0.8.0` live on both S23 handsets) → `aim-calendar` (`ecc019d`, `:8765` / `:8766`).
 
 ### Your Knowledge Base
 - `memory-wiki/index.md`
@@ -57,7 +58,7 @@
 
 ---
 
-## 2. YOUR MISSION: `v1.1.1` PASS-2 AUDIT CLOSEOUT, SIGNED RELEASE TAG & `prod-primary` UPGRADE
+## 2. YOUR MISSION: POST-`v1.1.1` FIELD TELEMETRY, PUBLIC AUDIO EVOLUTION SHOWCASE & ECOSYSTEM EXPANSION
 
 > **⚠️ MANDATORY RELAY RULE (Operator Directive `2026-12-28`):**
 > **After finishing EACH phase / GitHub Issue — once tests pass, worktree is promoted to `main` (and any temporary `archive-fix/*` branch is pruned per `REC-011`), APK is verified on `dev-phone` (when connected), and the GitHub Issue is closed — you MUST immediately perform a full `/aim-handoff` (update `memory-wiki/` + `HANDOFF.md` using portable repo-relative paths, seal blackbox vault, commit & push directly to `origin/main`).**
@@ -66,6 +67,10 @@
 #### 1️⃣ **Field Validation & Optional Release-Key Cutover**
 - Both `dev-phone` (`RFCW21FWELN`) and `prod-primary` (`RFCW20HDZ9W`) are now running **`aim-recorder v1.1.1` (`versionCode=14`)** + **`aim-mobile-backup v0.8.0` (`versionCode=29`)** in place with all permissions, Knox `aimks1:` secrets, sync watermarks, and `TalkerACR` + `AimCallListenerService` accessibility bindings intact.
 - Gather real-world call & speakerphone telemetry on `v1.1.1` 4-Stage Broadcast Call Mastering, optionally transition either handset to production-signed Obtainium release APKs via `aim-mobile-backup`'s `Same-Device Migration` `.aimprofile` export whenever desired, and back up `~/.aim/signing/` to encrypted offline vault storage.
+
+#### 2️⃣ **Public Audio Evolution Showcase (Wait for Operator Green Light First)**
+- The local 6-generation Dual-Phone Audio Evolution Showcase is preserved under gitignored `artifacts/showcase_dual_phone_evolution/` (`index.html`, `full_2m41s_keys_and_dinner/`, `clip_a_45s_truck_keys/`, `clip_b_45s_shoes_sweater_dinner/`, `clip_c_35s_live_recorder_test_call/`, `SHOWCASE_REPORT.md`, `metrics.json`).
+- **Do NOT commit or publish any personal/family call audio until Operator Brian finishes listening to the full recordings and explicitly approves.** Once approved, package either a lightweight (`~1.4 MB` `48 kbps` `.m4a` WebAudio `GainNode`) interactive switchboard for a future `aim-ecosystem` website and/or an inline `.mp4` comparison demo + ITU-R BS.1770 K-weighted scorecard table for `README.md`.
 
 ---
 
@@ -107,13 +112,14 @@
 - **User Guide & Workflows:** `docs/USER_GUIDE.md`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`
 - **Latest Staged APKs:** `app/build/outputs/apk/debug/aim-recorder-v1.1.1-debug.apk` & `wear/build/outputs/apk/debug/aim-recorder-wear-v1.1.1-debug.apk`
 - **Core Sources:** `app/src/main/java/com/aim/recorder/` (`dsp/`, `capture/`, `codec/`, `storage/`, `security/`, `calibration/`, `ui/`), `wear/src/main/java/com/aim/recorder/wear/`, `wear-protocol/src/main/java/com/aim/recorder/wear/protocol/`
-- **Sibling Ecosystem Repos:** `../aim-mobile-backup` (`v0.7.2` live on S23), `aim-calendar` (`~/aim-calendar`, `ecc019d`, `:8765/:8766`)
+- **Local 6-Generation Audio Showcase (Gitignored):** `artifacts/showcase_dual_phone_evolution/index.html`, `artifacts/showcase_dual_phone_evolution/SHOWCASE_REPORT.md`
+- **Sibling Ecosystem Repos:** `../aim-mobile-backup` (`v0.8.0` live on both S23 handsets), `aim-calendar` (`~/aim-calendar`, `ecc019d`, `:8765/:8766`)
 
 ---
 
 ## 7. THE FULL PICTURE / WHAT COMES AFTER
-- All 16 GitHub issues (**#1 `v0.4.0` → #5 `v1.0.0`, #6 `v1.1.0`, #7 `Apache-2.0`, #8–#11 `v1.1.1` Audit Remediation, #12 `NOTICE`, #13 `README` Banner, #14–#16 4-Stage Broadcast Call Mastering**) are shipped, CI-verified (`101/101` pure-JVM tests), and live on Brian's Galaxy S23 (`versionCode=14`, `v1.1.1`).
-- Next expansion paths: complete `Pass 2` (`delta`) audit sign-off with `aim-auditor`, provision permanent `AIM_KEYSTORE_*` secrets & tag signed `v1.1.1` GitHub Release, upgrade `prod-primary` (`RFCW20HDZ9W`) on Wi-Fi, or begin optional iOS companion (`aim-recorder-ios` field memo + iOS 18.1 call export) documented in `memory-wiki/pages/apple_ios_and_ecosystem_strategy.md`.
+- All 16 GitHub issues (**#1 `v0.4.0` → #5 `v1.0.0`, #6 `v1.1.0`, #7 `Apache-2.0`, #8–#11 `v1.1.1` Audit Remediation, #12 `NOTICE`, #13 `README` Banner, #14–#16 4-Stage Broadcast Call Mastering**) are shipped, auditor-certified at **Grade `A`** (`aim-auditor@6198679`, `11/11` findings remediated), published on GitHub Releases as production-signed **`v1.1.1`**, and running live on **both** Galaxy S23 handsets (`dev-phone` `RFCW21FWELN` + `prod-primary` `RFCW20HDZ9W`) alongside `aim-mobile-backup v0.8.0`.
+- Next expansion paths: publish the Operator-approved 6-generation Audio Evolution Showcase on a future `aim-ecosystem` website / `README.md`, gather real-world field feedback on Studio editing, Wear OS sync & 4-Stage Call Mastering, or begin optional iOS companion (`aim-recorder-ios` field memo + iOS 18.1 call export) documented in `memory-wiki/pages/apple_ios_and_ecosystem_strategy.md`.
 
 ---
 
