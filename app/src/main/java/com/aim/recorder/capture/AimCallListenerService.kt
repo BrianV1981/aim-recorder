@@ -53,6 +53,9 @@ class AimCallListenerService : AccessibilityService() {
         val monitor = TelephonyCallMonitor(applicationContext)
         telephonyMonitor = monitor
         monitor.start()
+
+        val appConfig = AndroidKeystoreSecretProtector.openSettingsStore(applicationContext).load()
+        WearCompanionBridgeService.ensureStartedIfEnabled(applicationContext, appConfig)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {

@@ -22,15 +22,7 @@ import android.os.VibratorManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.aim.recorder.wear.protocol.WearMemoManifest
-import com.aim.recorder.wear.protocol.WearTransferProtocol
-import kotlinx.serialization.encodeToString
 import java.io.File
-import java.nio.charset.StandardCharsets
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -57,7 +49,7 @@ class WearMemoRecorderService : Service() {
             ACTION_START -> startWristCapture()
             ACTION_ADD_MARK -> {
                 if (isRecording.get()) {
-                    val iso = formatUtcIso(System.currentTimeMillis())
+                    val iso = WearStateBus.formatUtcIso(System.currentTimeMillis())
                     val added = WearStateBus.addWristBookmark(createdAtIso = iso)
                     if (added != null) {
                         vibratePulse(40L)
@@ -160,7 +152,9 @@ class WearMemoRecorderService : Service() {
                 val now = System.currentTimeMillis()
                 if (now - lastUiMs >= 150L) {
                     lastUiMs = now
-                    WearStateBus.onWristElapsed((encodedSamples * 1_000L) / sampleRate.toLong())
+                    WearStateBus.onWristElapsed(
+                        WearStateBus.computeElapsedMsFromSamples(encodedSamples, sampleRate)
+                    )
                 }
             }
 
@@ -169,23 +163,17 @@ class WearMemoRecorderService : Service() {
             val (finalFile, durationMs) = encoder.finish()
 
             if (finalFile.exists() && finalFile.length() > 0L) {
-                val bytes = finalFile.readBytes()
-                val manifest = WearMemoManifest(
+                WearPendingMemoQueue.enqueueMemo(
+                    pendingDir = pendingDir,
                     transferId = transferId,
                     watchDeviceName = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Wear OS Watch",
                     startedAtEpochMs = startedEpochMs,
                     durationMs = durationMs.coerceAtLeast(1_000L),
+                    audioFile = finalFile,
+                    bookmarks = bookmarksSnapshot,
                     sampleRateHz = sampleRate,
                     bitrateBps = 48_000,
-                    codecId = "aac_m4a",
-                    audioSha256 = WearTransferProtocol.sha256Hex(bytes),
-                    totalBytes = bytes.size.toLong(),
-                    bookmarks = bookmarksSnapshot
-                )
-                val manifestFile = File(pendingDir, "$transferId.manifest.json")
-                manifestFile.writeText(
-                    WearTransferProtocol.json.encodeToString(manifest),
-                    StandardCharsets.UTF_8
+                    codecId = "aac_m4a"
                 )
                 banner = "Saved ${durationMs / 1000L}s · syncing..."
                 vibratePulse(60L)
@@ -232,12 +220,6 @@ class WearMemoRecorderService : Service() {
         val nm = getSystemService(NotificationManager::class.java) ?: return
         val ch = NotificationChannel(CHANNEL_ID, "Wrist Voice Memos", NotificationManager.IMPORTANCE_LOW)
         nm.createNotificationChannel(ch)
-    }
-
-    private fun formatUtcIso(epochMs: Long): String {
-        return SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }.format(Date(epochMs))
     }
 
     companion object {

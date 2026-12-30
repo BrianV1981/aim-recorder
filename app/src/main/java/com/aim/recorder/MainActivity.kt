@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aim.recorder.capture.AimCallListenerService
 import com.aim.recorder.capture.CaptureStatus
 import com.aim.recorder.capture.RecordingStateBus
+import com.aim.recorder.capture.WearCompanionBridgeService
 import com.aim.recorder.security.AndroidKeystoreSecretProtector
 import com.aim.recorder.security.BiometricVaultController
 import com.aim.recorder.security.VaultFilterPolicy
@@ -91,12 +92,12 @@ import java.io.File
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val settingsStore = AndroidKeystoreSecretProtector.openSettingsStore(applicationContext)
+        val initialConfig = settingsStore.load()
+        WearCompanionBridgeService.ensureStartedIfEnabled(applicationContext, initialConfig)
         enableEdgeToEdge()
         setContent {
-            val settingsStore = remember {
-                AndroidKeystoreSecretProtector.openSettingsStore(this@MainActivity)
-            }
-            var appConfig by remember { mutableStateOf(settingsStore.load()) }
+            var appConfig by remember { mutableStateOf(initialConfig) }
             val currentTheme = AimUiTheme.fromKey(appConfig.uiTheme)
 
             AimRecorderTheme(aimTheme = currentTheme) {

@@ -3,24 +3,31 @@ package com.aim.recorder.capture
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Service
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothServerSocket
 import android.bluetooth.BluetoothSocket
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.aim.recorder.security.AndroidKeystoreSecretProtector
 import com.aim.recorder.security.StandaloneSyncCoordinator
 import com.aim.recorder.security.VaultFilterPolicy
 import com.aim.recorder.storage.AimBackupHandshake
+import com.aim.recorder.storage.RecorderAppConfig
 import com.aim.recorder.storage.RecordingStorageManager
 import com.aim.recorder.storage.WearSidecarMerger
 import com.aim.recorder.wear.protocol.WearMemoAck
+import com.aim.recorder.wear.protocol.WearMemoManifest
 import com.aim.recorder.wear.protocol.WearRemoteCommand
 import com.aim.recorder.wear.protocol.WearTelemetrySnapshot
 import com.aim.recorder.wear.protocol.WearTransferProtocol
@@ -35,85 +42,228 @@ import java.util.concurrent.atomic.AtomicBoolean
  * 1) Receives live wrist remote commands (Pause/Resume, +Mark, Stop, Telemetry).
  * 2) Streams back current RecordingStateBus telemetry snapshots.
  * 3) Receives offline wrist AAC-LC (.m4a) memos, merges into Documents/AIMRecorder/All + .props,
- *    seals into ProvenanceChainLedger, and fires AimBackupHandshake.
+ *    seals into ProvenanceChainLedger, and fires AimBackupHandshake + StandaloneSyncCoordinator.
+ * 4) Recovers its RFCOMM BluetoothServerSocket automatically across Bluetooth OFF -> ON cycles.
  */
 class WearCompanionBridgeService : Service() {
 
-    private val running = AtomicBoolean(false)
+    private val serviceActive = AtomicBoolean(false)
+    private val listenerLock = Any()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
-    @Volatile
     private var serverSocket: BluetoothServerSocket? = null
-
-    @Volatile
     private var acceptThread: Thread? = null
+    private var receiverRegistered: Boolean = false
+
+    private val reconnectRunnable = Runnable {
+        if (serviceActive.get()) {
+            reconcileBridgeState()
+        }
+    }
+
+    private val bluetoothStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
+            val adapterState = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+            handleBluetoothStateChanged(adapterState)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        serviceActive.set(true)
+        registerBluetoothStateReceiver()
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                stopBridge()
+                shutdownBridge()
                 stopSelf()
+                return START_NOT_STICKY
             }
 
-            else -> startBridge()
+            else -> {
+                serviceActive.set(true)
+                registerBluetoothStateReceiver()
+                reconcileBridgeState()
+            }
         }
         return START_STICKY
     }
 
     override fun onDestroy() {
-        stopBridge()
+        shutdownBridge()
         super.onDestroy()
     }
 
-    @SuppressLint("MissingPermission")
-    private fun startBridge() {
-        if (!hasBluetoothConnectPermission(this)) {
-            Log.w(TAG, "BLUETOOTH_CONNECT not granted; WearCompanionBridgeService stopped")
-            stopSelf()
-            return
-        }
-        if (!running.compareAndSet(false, true)) return
-
-        val adapter = getSystemService(BluetoothManager::class.java)?.adapter
-        if (adapter == null || !adapter.isEnabled) {
-            Log.w(TAG, "Bluetooth adapter unavailable or disabled")
-            running.set(false)
-            stopSelf()
-            return
-        }
-
-        val sock = runCatching {
-            adapter.listenUsingRfcommWithServiceRecord(
-                WearTransferProtocol.SERVICE_NAME,
-                WearTransferProtocol.SERVICE_UUID
+    private fun registerBluetoothStateReceiver() {
+        if (receiverRegistered) return
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                bluetoothStateReceiver,
+                IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+                ContextCompat.RECEIVER_EXPORTED
             )
-        }.getOrNull()
-
-        if (sock == null) {
-            running.set(false)
-            stopSelf()
-            return
+            receiverRegistered = true
+        }.onFailure { err ->
+            Log.w(TAG, "Unable to register Bluetooth state receiver: ${err.message}")
         }
-
-        serverSocket = sock
-        val worker = Thread({
-            Log.i(TAG, "WearCompanionBridgeService listening on RFCOMM ${WearTransferProtocol.SERVICE_UUID}")
-            while (running.get()) {
-                val client = runCatching { sock.accept() }.getOrNull() ?: break
-                handleWatchClient(client)
-            }
-        }, "aim-wear-bridge-accept")
-        acceptThread = worker
-        worker.start()
     }
 
-    private fun stopBridge() {
-        running.set(false)
+    private fun unregisterBluetoothStateReceiver() {
+        if (!receiverRegistered) return
+        receiverRegistered = false
+        runCatching { unregisterReceiver(bluetoothStateReceiver) }
+    }
+
+    private fun reconcileBridgeState() {
+        mainHandler.removeCallbacks(reconnectRunnable)
+        val config = AndroidKeystoreSecretProtector.openSettingsStore(applicationContext).load()
+        val hasPermission = hasBluetoothConnectPermission(this)
+        val adapter = getSystemService(BluetoothManager::class.java)?.adapter
+
+        val action = synchronized(listenerLock) {
+            WearBridgeLifecyclePolicy.evaluateStartupOrEnsure(
+                wearBridgeEnabled = config.wearCompanionBridgeEnabled,
+                hasBluetoothConnectPermission = hasPermission,
+                hasBluetoothHardware = adapter != null,
+                isAdapterEnabled = adapter?.isEnabled == true,
+                isListenerActive = isListenerActiveLocked()
+            )
+        }
+        applyLifecycleAction(action, adapter)
+    }
+
+    private fun handleBluetoothStateChanged(adapterState: Int) {
+        mainHandler.removeCallbacks(reconnectRunnable)
+        val config = AndroidKeystoreSecretProtector.openSettingsStore(applicationContext).load()
+        val hasPermission = hasBluetoothConnectPermission(this)
+        val adapter = getSystemService(BluetoothManager::class.java)?.adapter
+
+        val action = synchronized(listenerLock) {
+            WearBridgeLifecyclePolicy.evaluateAdapterStateChange(
+                wearBridgeEnabled = config.wearCompanionBridgeEnabled,
+                hasBluetoothConnectPermission = hasPermission,
+                adapterState = adapterState,
+                isListenerActive = isListenerActiveLocked()
+            )
+        }
+        applyLifecycleAction(action, adapter)
+    }
+
+    private fun applyLifecycleAction(
+        action: WearBridgeLifecycleAction,
+        adapter: BluetoothAdapter?
+    ) {
+        when (action) {
+            WearBridgeLifecycleAction.NO_OP -> Unit
+
+            WearBridgeLifecycleAction.OPEN_RFCOMM_LISTENER -> {
+                if (adapter != null) {
+                    openRfcommListener(adapter)
+                }
+            }
+
+            WearBridgeLifecycleAction.PARK_WAITING_FOR_BLUETOOTH -> {
+                Log.i(TAG, "Bluetooth disabled; parking RFCOMM listener until Bluetooth turns ON")
+                closeRfcommListener()
+            }
+
+            WearBridgeLifecycleAction.STOP_SERVICE -> {
+                Log.i(TAG, "Wear companion bridge disabled or unpermitted; stopping service")
+                shutdownBridge()
+                stopSelf()
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun openRfcommListener(adapter: BluetoothAdapter) {
+        synchronized(listenerLock) {
+            if (!serviceActive.get() || isListenerActiveLocked()) return
+            closeRfcommListenerLocked()
+
+            val sock = runCatching {
+                adapter.listenUsingRfcommWithServiceRecord(
+                    WearTransferProtocol.SERVICE_NAME,
+                    WearTransferProtocol.SERVICE_UUID
+                )
+            }.onFailure { err ->
+                Log.w(TAG, "Failed to bind RFCOMM server socket: ${err.message}")
+            }.getOrNull()
+
+            if (sock == null) {
+                scheduleBoundedReconnect()
+                return
+            }
+
+            serverSocket = sock
+            val worker = Thread({
+                try {
+                    Log.i(TAG, "WearCompanionBridgeService listening on RFCOMM ${WearTransferProtocol.SERVICE_UUID}")
+                    while (serviceActive.get() && !Thread.currentThread().isInterrupted) {
+                        val client = try {
+                            sock.accept()
+                        } catch (_: Throwable) {
+                            break
+                        } ?: break
+                        handleWatchClient(client)
+                    }
+                } finally {
+                    onAcceptSocketExited(sock)
+                }
+            }, "aim-wear-bridge-accept")
+            acceptThread = worker
+            worker.start()
+        }
+    }
+
+    private fun onAcceptSocketExited(exitedSocket: BluetoothServerSocket) {
+        var shouldRetry = false
+        synchronized(listenerLock) {
+            if (serverSocket === exitedSocket) {
+                runCatching { exitedSocket.close() }
+                serverSocket = null
+                acceptThread = null
+                shouldRetry = serviceActive.get()
+            }
+        }
+        if (shouldRetry) {
+            scheduleBoundedReconnect()
+        }
+    }
+
+    private fun scheduleBoundedReconnect() {
+        if (!serviceActive.get()) return
+        mainHandler.removeCallbacks(reconnectRunnable)
+        mainHandler.postDelayed(reconnectRunnable, RECONNECT_RETRY_DELAY_MS)
+    }
+
+    private fun isListenerActiveLocked(): Boolean =
+        serverSocket != null && acceptThread?.isAlive == true
+
+    private fun closeRfcommListener() {
+        synchronized(listenerLock) {
+            closeRfcommListenerLocked()
+        }
+    }
+
+    private fun closeRfcommListenerLocked() {
         runCatching { serverSocket?.close() }
         serverSocket = null
         acceptThread?.interrupt()
         acceptThread = null
+    }
+
+    private fun shutdownBridge() {
+        serviceActive.set(false)
+        mainHandler.removeCallbacksAndMessages(null)
+        unregisterBluetoothStateReceiver()
+        closeRfcommListener()
     }
 
     private fun handleWatchClient(socket: BluetoothSocket) {
@@ -121,7 +271,7 @@ class WearCompanionBridgeService : Service() {
         try {
             val input = socket.inputStream
             val output = socket.outputStream
-            while (running.get()) {
+            while (serviceActive.get()) {
                 val frame = WearTransferProtocol.readFrame(input) ?: break
                 when (frame.type) {
                     WearTransferProtocol.TYPE_REMOTE_COMMAND -> {
@@ -184,7 +334,7 @@ class WearCompanionBridgeService : Service() {
     }
 
     private fun ingestWatchMemo(
-        manifest: com.aim.recorder.wear.protocol.WearMemoManifest,
+        manifest: WearMemoManifest,
         audioBytes: ByteArray
     ): WearMemoAck {
         val config = AndroidKeystoreSecretProtector.openSettingsStore(applicationContext).load()
@@ -235,6 +385,7 @@ class WearCompanionBridgeService : Service() {
 
     companion object {
         private const val TAG = "WearBridgeService"
+        private const val RECONNECT_RETRY_DELAY_MS = 2_500L
         const val ACTION_START = "com.aim.recorder.wearbridge.ACTION_START"
         const val ACTION_STOP = "com.aim.recorder.wearbridge.ACTION_STOP"
 
@@ -247,12 +398,40 @@ class WearCompanionBridgeService : Service() {
             }
         }
 
-        fun start(context: Context) {
-            context.startService(Intent(context, WearCompanionBridgeService::class.java).setAction(ACTION_START))
+        /**
+         * Idempotently starts WearCompanionBridgeService from Android 14/15-safe entrypoints
+         * (AimCallListenerService.onServiceConnected and MainActivity.onCreate) whenever the
+         * bridge is enabled in user settings and BLUETOOTH_CONNECT is granted.
+         */
+        fun ensureStartedIfEnabled(context: Context, appConfig: RecorderAppConfig): Boolean {
+            val shouldStart = WearBridgeLifecyclePolicy.shouldAutoStartBridge(
+                wearBridgeEnabled = appConfig.wearCompanionBridgeEnabled,
+                hasBluetoothConnectPermission = hasBluetoothConnectPermission(context)
+            )
+            return if (shouldStart) {
+                start(context)
+            } else {
+                false
+            }
+        }
+
+        fun start(context: Context): Boolean {
+            return runCatching {
+                context.startService(
+                    Intent(context, WearCompanionBridgeService::class.java).setAction(ACTION_START)
+                )
+                true
+            }.onFailure { err ->
+                Log.w(TAG, "WearCompanionBridgeService start deferred: ${err.message}")
+            }.getOrDefault(false)
         }
 
         fun stop(context: Context) {
-            context.startService(Intent(context, WearCompanionBridgeService::class.java).setAction(ACTION_STOP))
+            runCatching {
+                context.stopService(Intent(context, WearCompanionBridgeService::class.java))
+            }.onFailure { err ->
+                Log.w(TAG, "WearCompanionBridgeService stop warning: ${err.message}")
+            }
         }
     }
 }

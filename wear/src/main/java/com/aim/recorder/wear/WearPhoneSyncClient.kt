@@ -9,11 +9,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.aim.recorder.wear.protocol.WearMemoManifest
 import com.aim.recorder.wear.protocol.WearRemoteCommand
 import com.aim.recorder.wear.protocol.WearTransferProtocol
 import java.io.File
-import java.nio.charset.StandardCharsets
 
 /**
  * 100% FOSS Bluetooth RFCOMM companion client connecting the Wear OS watch directly to
@@ -28,10 +26,8 @@ object WearPhoneSyncClient {
         if (!exists()) mkdirs()
     }
 
-    fun countPendingMemos(context: Context): Int {
-        val files = pendingDir(context).listFiles() ?: return 0
-        return files.count { it.isFile && it.name.endsWith(".manifest.json") }
-    }
+    fun countPendingMemos(context: Context): Int =
+        WearPendingMemoQueue.countPendingMemos(pendingDir(context))
 
     fun sendRemoteCommandAsync(context: Context, command: WearRemoteCommand, label: String? = null) {
         val appContext = context.applicationContext
@@ -65,71 +61,54 @@ object WearPhoneSyncClient {
         val appContext = context.applicationContext
         Thread({
             val dir = pendingDir(appContext)
-            val manifests = dir.listFiles()
-                ?.filter { it.isFile && it.name.endsWith(".manifest.json") }
-                ?.sortedBy { it.lastModified() }
-                .orEmpty()
+            val pendingBefore = WearPendingMemoQueue.countPendingMemos(dir)
+            val manifestFiles = WearPendingMemoQueue.listPendingManifestFiles(dir)
 
-            if (manifests.isEmpty()) {
+            if (manifestFiles.isEmpty()) {
                 WearStateBus.updateSyncState(false, 0, "All wrist memos synced")
                 return@Thread
             }
 
-            WearStateBus.updateSyncState(true, manifests.size, "Syncing ${manifests.size} memo(s)...")
-            val socket = openPairedPhoneSocket(appContext)
-            if (socket == null) {
-                WearStateBus.updateSyncState(false, manifests.size, "Queued offline (${manifests.size})")
+            if (pendingBefore == 0) {
+                // Only orphaned/corrupt manifests exist; let queue prune without requiring RFCOMM.
+                val summary = WearPendingMemoQueue.drainQueueOverStream(
+                    pendingDir = dir,
+                    input = java.io.ByteArrayInputStream(ByteArray(0)),
+                    output = java.io.ByteArrayOutputStream()
+                )
+                WearStateBus.updateSyncState(false, summary.remaining, WearPendingMemoQueue.formatPostSyncBanner(summary))
                 return@Thread
             }
 
-            var synced = 0
-            try {
-                val out = socket.outputStream
-                val input = socket.inputStream
-                for (manifestFile in manifests) {
-                    val manifest = runCatching {
-                        WearTransferProtocol.json.decodeFromString(
-                            WearMemoManifest.serializer(),
-                            manifestFile.readText(StandardCharsets.UTF_8)
-                        )
-                    }.getOrNull() ?: continue
+            WearStateBus.updateSyncState(true, pendingBefore, "Syncing $pendingBefore memo(s)...")
+            val socket = openPairedPhoneSocket(appContext)
+            if (socket == null) {
+                WearStateBus.updateSyncState(false, pendingBefore, "Queued offline ($pendingBefore)")
+                return@Thread
+            }
 
-                    val audioFile = File(dir, "${manifest.transferId}.m4a")
-                    if (!audioFile.exists()) {
-                        runCatching { manifestFile.delete() }
-                        continue
-                    }
-
-                    val audioBytes = audioFile.readBytes()
-                    WearTransferProtocol.writeFrame(out, WearTransferProtocol.encodeManifest(manifest))
-                    WearTransferProtocol.chunkAudioBytes(audioBytes).forEach { chunk ->
-                        WearTransferProtocol.writeFrame(out, chunk)
-                    }
-                    WearTransferProtocol.writeFrame(out, WearTransferProtocol.encodeCommit(manifest.transferId))
-
-                    val ackFrame = WearTransferProtocol.readFrame(input)
-                    if (ackFrame != null && ackFrame.type == WearTransferProtocol.TYPE_MEMO_ACK) {
-                        val ack = WearTransferProtocol.decodeAck(ackFrame)
-                        if (ack.accepted) {
-                            runCatching { audioFile.delete() }
-                            runCatching { manifestFile.delete() }
-                            synced++
-                        }
-                    }
-                }
+            val summary = try {
+                WearPendingMemoQueue.drainQueueOverStream(
+                    pendingDir = dir,
+                    input = socket.inputStream,
+                    output = socket.outputStream
+                )
             } catch (t: Throwable) {
                 Log.w(TAG, "Pending memo sync interrupted: ${t.message}")
+                WearQueueSyncSummary(
+                    attempted = pendingBefore,
+                    synced = 0,
+                    remaining = WearPendingMemoQueue.countPendingMemos(dir)
+                )
             } finally {
                 runCatching { socket.close() }
             }
 
-            val remaining = countPendingMemos(appContext)
-            val msg = if (remaining == 0) {
-                "Synced $synced memo(s) to phone"
-            } else {
-                "Synced $synced · $remaining queued"
-            }
-            WearStateBus.updateSyncState(false, remaining, msg)
+            WearStateBus.updateSyncState(
+                syncing = false,
+                pendingCount = summary.remaining,
+                banner = WearPendingMemoQueue.formatPostSyncBanner(summary)
+            )
         }, "aim-wear-sync").start()
     }
 

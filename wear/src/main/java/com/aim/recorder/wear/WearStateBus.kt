@@ -6,6 +6,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 data class WearCompanionUiState(
     val isWristRecording: Boolean = false,
@@ -34,7 +38,7 @@ object WearStateBus {
 
     fun onWristElapsed(elapsedMs: Long) {
         _state.update {
-            if (!it.isWristRecording) it else it.copy(wristElapsedMs = elapsedMs)
+            if (!it.isWristRecording) it else it.copy(wristElapsedMs = elapsedMs.coerceAtLeast(0L))
         }
     }
 
@@ -60,7 +64,7 @@ object WearStateBus {
                 isWristRecording = false,
                 wristElapsedMs = 0L,
                 wristBookmarks = emptyList(),
-                pendingSyncCount = pendingCount,
+                pendingSyncCount = pendingCount.coerceAtLeast(0),
                 statusBanner = banner
             )
         }
@@ -70,7 +74,7 @@ object WearStateBus {
         _state.update {
             it.copy(
                 isSyncing = syncing,
-                pendingSyncCount = pendingCount,
+                pendingSyncCount = pendingCount.coerceAtLeast(0),
                 statusBanner = banner ?: it.statusBanner
             )
         }
@@ -78,5 +82,25 @@ object WearStateBus {
 
     fun updatePhoneTelemetry(snapshot: WearTelemetrySnapshot) {
         _state.update { it.copy(phoneTelemetry = snapshot) }
+    }
+
+    fun resetForTest() {
+        _state.value = WearCompanionUiState()
+    }
+
+    fun computeElapsedMsFromSamples(encodedSamples: Long, sampleRateHz: Int): Long {
+        if (encodedSamples <= 0L || sampleRateHz <= 0) return 0L
+        return (encodedSamples * 1_000L) / sampleRateHz.toLong()
+    }
+
+    fun formatUtcIso(epochMs: Long): String {
+        return SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }.format(Date(epochMs))
+    }
+
+    fun formatWearTimer(ms: Long): String {
+        val sec = (ms / 1_000L).coerceAtLeast(0L)
+        return String.format(Locale.US, "%02d:%02d", sec / 60L, sec % 60L)
     }
 }

@@ -42,7 +42,6 @@ import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import com.aim.recorder.wear.protocol.WearRemoteCommand
-import java.util.Locale
 
 class WearMainActivity : ComponentActivity() {
 
@@ -129,7 +128,7 @@ private fun WearRecorderScreen(autoStartMemo: Boolean) {
                     fontSize = 11.sp
                 )
                 Text(
-                    text = if (state.isWristRecording) formatWearMs(state.wristElapsedMs) else state.statusBanner,
+                    text = if (state.isWristRecording) WearStateBus.formatWearTimer(state.wristElapsedMs) else state.statusBanner,
                     color = if (state.isWristRecording) Color.White else MutedText,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = if (state.isWristRecording) FontWeight.Bold else FontWeight.Normal,
@@ -200,7 +199,7 @@ private fun WearRecorderScreen(autoStartMemo: Boolean) {
             item {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "PHONE: ${state.phoneTelemetry.status} · ${formatWearMs(state.phoneTelemetry.elapsedMs)}",
+                    text = "PHONE: ${state.phoneTelemetry.status} · ${WearStateBus.formatWearTimer(state.phoneTelemetry.elapsedMs)}",
                     color = MatrixCyan,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
@@ -278,9 +277,4 @@ private fun WearRecorderScreen(autoStartMemo: Boolean) {
             )
         }
     }
-}
-
-private fun formatWearMs(ms: Long): String {
-    val sec = (ms / 1_000L).coerceAtLeast(0L)
-    return String.format(Locale.US, "%02d:%02d", sec / 60L, sec % 60L)
 }

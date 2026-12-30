@@ -45,6 +45,7 @@ jobs:
           name: unit-test-results
           path: |
             app/build/reports/tests/testDebugUnitTest/
+            wear/build/reports/tests/testDebugUnitTest/
             wear-protocol/build/reports/tests/test/
           if-no-files-found: ignore
 
