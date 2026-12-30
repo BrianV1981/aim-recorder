@@ -515,14 +515,14 @@ private fun DspSettingsTab(
         )
         SettingSwitchRow(
             title = "Adaptive Mastering & AGC",
-            subtitle = "2-pass post-hangup -18 LUFS call mastering + live studio memo AGC",
+            subtitle = "4-stage K-weighted LUFS + Spectral Tilt + Wiener Denoise on calls · Studio AGC on memos",
             checked = appConfig.enableAgc,
             onCheckedChange = { onConfigChanged(appConfig.copy(enableAgc = it)) }
         )
 
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "CELLULAR / VOIP 2-PASS MASTERING (MAX +${appConfig.callAgcMaxGainDb} dB · -18 LUFS LOOKAHEAD)",
+            text = "CELLULAR / VOIP 4-STAGE MASTERING (MAX +${appConfig.callAgcMaxGainDb} dB · K-LUFS + WIENER DENOISE)",
             fontFamily = JetBrainsMonoFamily,
             fontSize = 10.sp,
             color = tokens.accent,
@@ -532,10 +532,10 @@ private fun DspSettingsTab(
         Slider(
             value = appConfig.callAgcMaxGainDb.toFloat(),
             onValueChange = { value ->
-                onConfigChanged(appConfig.copy(callAgcMaxGainDb = value.roundToInt().coerceIn(14, 38)))
+                onConfigChanged(appConfig.copy(callAgcMaxGainDb = value.roundToInt().coerceIn(14, 50)))
             },
-            valueRange = 14f..38f,
-            steps = 23,
+            valueRange = 14f..50f,
+            steps = 35,
             enabled = appConfig.enableAgc,
             colors = SliderDefaults.colors(
                 thumbColor = tokens.accent,

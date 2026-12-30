@@ -38,6 +38,8 @@ data class RecordingTelemetryState(
     val activeVoipPackage: String? = null,
     val lastCompletedSummary: String? = null,
     val lastError: String? = null,
+    val isMasteringAudio: Boolean = false,
+    val masteringStatusLabel: String? = null,
     val isStandaloneSyncRunning: Boolean = false,
     val lastStandaloneSyncSummary: String? = null,
     val lastStandaloneSyncError: String? = null
@@ -226,6 +228,15 @@ object RecordingStateBus {
         return added
     }
 
+    fun onMasteringStarted(statusLabel: String) {
+        _state.update {
+            it.copy(
+                isMasteringAudio = true,
+                masteringStatusLabel = statusLabel
+            )
+        }
+    }
+
     fun onRecordingStopped(summary: String?, error: String? = null) {
         _state.update {
             it.copy(
@@ -242,6 +253,8 @@ object RecordingStateBus {
                 appliedAgcGainDb = 0f,
                 waveformBars = List(RecordingTelemetryState.WAVEFORM_BAR_COUNT) { 0.04f },
                 bookmarks = emptyList(),
+                isMasteringAudio = false,
+                masteringStatusLabel = null,
                 lastCompletedSummary = summary ?: it.lastCompletedSummary,
                 lastError = error
             )

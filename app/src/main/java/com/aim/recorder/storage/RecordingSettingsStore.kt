@@ -45,8 +45,8 @@ data class RecorderAppConfig(
     @SerialName("enable_high_pass") val enableHighPass: Boolean = true,
     @SerialName("enable_agc") val enableAgc: Boolean = true,
     @SerialName("agc_max_gain_db") val agcMaxGainDb: Int = 14,
-    @SerialName("call_agc_max_gain_db") val callAgcMaxGainDb: Int = 36,
-    @SerialName("call_agc_profile_version") val callAgcProfileVersion: Int = 3,
+    @SerialName("call_agc_max_gain_db") val callAgcMaxGainDb: Int = 46,
+    @SerialName("call_agc_profile_version") val callAgcProfileVersion: Int = 4,
     @SerialName("enable_limiter") val enableLimiter: Boolean = true,
     @SerialName("min_duration_ms") val minDurationMs: Long = 3_000L,
     @SerialName("record_unknown_numbers") val recordUnknownNumbers: Boolean = true,
@@ -96,7 +96,7 @@ data class RecorderAppConfig(
     fun effectiveAgcMaxGainDb(sourceType: RecordingSourceType): Int {
         return when (sourceType) {
             RecordingSourceType.CELLULAR,
-            RecordingSourceType.VOIP -> callAgcMaxGainDb.coerceIn(14, 38)
+            RecordingSourceType.VOIP -> callAgcMaxGainDb.coerceIn(14, 50)
 
             RecordingSourceType.VOICE_MEMO -> agcMaxGainDb.coerceIn(6, 20)
         }
@@ -134,9 +134,11 @@ data class RecorderAppConfig(
     ): CallMasteringConfig {
         return CallMasteringConfig(
             sampleRateHz = sampleRateHz,
-            targetSpeechRmsDb = -18f,
-            minGainDb = 0f,
-            maxGainDb = callAgcMaxGainDb.coerceIn(14, 38).toFloat(),
+            targetSpeechRmsDb = -19.5f,
+            minGainDb = -6f,
+            maxGainDb = callAgcMaxGainDb.coerceIn(14, 50).toFloat(),
+            enableSpectralTiltEq = true,
+            enableWienerDenoise = true,
             limiterThreshold = if (enableLimiter) 0.72f else 0.98f,
             limiterCeiling = if (enableLimiter) 0.89f else 0.999f
         )
@@ -154,7 +156,7 @@ data class RecorderAppConfig(
                 highPassCutoffHz = 80.0,
                 enableAgc = enableAgc,
                 agcTargetRmsDb = -18f,
-                agcMaxGainDb = callAgcMaxGainDb.coerceIn(14, 38).toFloat(),
+                agcMaxGainDb = callAgcMaxGainDb.coerceIn(14, 50).toFloat(),
                 agcNoiseGateDb = -68f,
                 agcNoiseGateCloseDb = -75f,
                 agcGateFloorGainDb = 12f,
@@ -224,14 +226,15 @@ class RecordingSettingsStore(
         }.getOrDefault(RecorderAppConfig())
 
         val lacksCallAgcVersionKey = !rawText.contains("\"call_agc_profile_version\"")
-        val needsCallAgcMigration = lacksCallAgcVersionKey || decoded.callAgcProfileVersion < 3
+        val needsCallAgcMigration = lacksCallAgcVersionKey || decoded.callAgcProfileVersion < 4
         val raw = if (needsCallAgcMigration) {
             val isLegacyDefault = (lacksCallAgcVersionKey && decoded.callAgcMaxGainDb == 28) ||
+                (!lacksCallAgcVersionKey && decoded.callAgcProfileVersion <= 1 && decoded.callAgcMaxGainDb == 28) ||
                 (!lacksCallAgcVersionKey && decoded.callAgcProfileVersion == 2 && decoded.callAgcMaxGainDb == 34) ||
-                (!lacksCallAgcVersionKey && decoded.callAgcProfileVersion < 2 && decoded.callAgcMaxGainDb == 28)
+                (!lacksCallAgcVersionKey && decoded.callAgcProfileVersion == 3 && decoded.callAgcMaxGainDb == 36)
             decoded.copy(
-                callAgcMaxGainDb = if (isLegacyDefault) 36 else decoded.callAgcMaxGainDb,
-                callAgcProfileVersion = 3
+                callAgcMaxGainDb = if (isLegacyDefault) 46 else decoded.callAgcMaxGainDb,
+                callAgcProfileVersion = 4
             )
         } else {
             decoded

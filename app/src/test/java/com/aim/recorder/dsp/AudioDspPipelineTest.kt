@@ -122,11 +122,13 @@ class AudioDspPipelineTest {
         assertEquals(true, liveCallCapture.enableLimiter)
 
         val masterCfg = config.toCallMasteringConfig(sampleRateHz = 32_000)
-        assertEquals(36f, masterCfg.maxGainDb, 0.01f)
-        assertEquals(-18f, masterCfg.targetSpeechRmsDb, 0.01f)
+        assertEquals(46f, masterCfg.maxGainDb, 0.01f)
+        assertEquals(-19.5f, masterCfg.targetSpeechRmsDb, 0.01f)
+        assertEquals(true, masterCfg.enableSpectralTiltEq)
+        assertEquals(true, masterCfg.enableWienerDenoise)
 
         val callDsp = config.toDspConfig(RecordingSourceType.CELLULAR, sampleRateHz = 32_000)
-        assertEquals(36f, callDsp.agcMaxGainDb, 0.01f)
+        assertEquals(46f, callDsp.agcMaxGainDb, 0.01f)
         assertEquals(-68f, callDsp.agcNoiseGateDb, 0.01f)
         assertEquals(-75f, callDsp.agcNoiseGateCloseDb, 0.01f)
         assertEquals(12f, callDsp.agcGateFloorGainDb, 0.01f)
@@ -194,7 +196,7 @@ class AudioDspPipelineTest {
     }
 
     @Test
-    fun legacyCallAgcDefaults28And34DbAutoMigrateTo36DbWhilePreservingCustomOverrides() {
+    fun legacyCallAgcDefaultsAutoMigrateTo46DbWhilePreservingCustomOverrides() {
         val tempDir = Files.createTempDirectory("aim_call_agc_mig").toFile()
         try {
             val legacyV1File = tempDir.resolve("legacy_v1.json")
@@ -203,22 +205,22 @@ class AudioDspPipelineTest {
                 StandardCharsets.UTF_8
             )
             val migratedV1 = RecordingSettingsStore(legacyV1File).load()
-            assertEquals(36, migratedV1.callAgcMaxGainDb)
-            assertEquals(3, migratedV1.callAgcProfileVersion)
+            assertEquals(46, migratedV1.callAgcMaxGainDb)
+            assertEquals(4, migratedV1.callAgcProfileVersion)
 
-            val legacyV2File = tempDir.resolve("legacy_v2.json")
-            legacyV2File.writeText(
-                """{"ui_theme":"emerald","call_agc_max_gain_db":34,"call_agc_profile_version":2}""",
+            val legacyV3File = tempDir.resolve("legacy_v3.json")
+            legacyV3File.writeText(
+                """{"ui_theme":"emerald","call_agc_max_gain_db":36,"call_agc_profile_version":3}""",
                 StandardCharsets.UTF_8
             )
-            val migratedV2 = RecordingSettingsStore(legacyV2File).load()
-            assertEquals(36, migratedV2.callAgcMaxGainDb)
-            assertEquals(3, migratedV2.callAgcProfileVersion)
+            val migratedV3 = RecordingSettingsStore(legacyV3File).load()
+            assertEquals(46, migratedV3.callAgcMaxGainDb)
+            assertEquals(4, migratedV3.callAgcProfileVersion)
 
-            // If user explicitly chooses 28 dB AFTER v3 migration, it must be respected on reload.
-            val userExplicit28 = migratedV2.copy(callAgcMaxGainDb = 28)
-            RecordingSettingsStore(legacyV2File).save(userExplicit28)
-            assertEquals(28, RecordingSettingsStore(legacyV2File).load().callAgcMaxGainDb)
+            // If user explicitly chooses 28 dB AFTER v4 migration, it must be respected on reload.
+            val userExplicit28 = migratedV3.copy(callAgcMaxGainDb = 28)
+            RecordingSettingsStore(legacyV3File).save(userExplicit28)
+            assertEquals(28, RecordingSettingsStore(legacyV3File).load().callAgcMaxGainDb)
 
             // Legacy custom override (e.g. 22 dB) must not be clobbered during upgrade.
             val legacyCustomFile = tempDir.resolve("legacy_custom.json")
@@ -228,7 +230,7 @@ class AudioDspPipelineTest {
             )
             val migratedCustom = RecordingSettingsStore(legacyCustomFile).load()
             assertEquals(22, migratedCustom.callAgcMaxGainDb)
-            assertEquals(3, migratedCustom.callAgcProfileVersion)
+            assertEquals(4, migratedCustom.callAgcProfileVersion)
         } finally {
             tempDir.deleteRecursively()
         }

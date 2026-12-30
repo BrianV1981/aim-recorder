@@ -682,12 +682,15 @@ class RecordingForegroundService : Service() {
                             sampleRateHz = sampleRateHz
                         )
                     } else {
+                        RecordingStateBus.onMasteringStarted(
+                            "K-Weighted LUFS · Spectral Tilt · Wiener Denoise ($peerLabel)"
+                        )
                         runCatching {
                             getSystemService(NotificationManager::class.java)?.notify(
                                 NOTIFICATION_ID,
                                 buildRecordingNotification(
                                     title = "Mastering: $peerLabel",
-                                    subtitle = "2-Pass -18 LUFS Lookahead Leveler...",
+                                    subtitle = "4-Stage K-Weighted LUFS + Wiener Denoise...",
                                     paused = false,
                                     bookmarkCount = bookmarksSnapshot.size
                                 )

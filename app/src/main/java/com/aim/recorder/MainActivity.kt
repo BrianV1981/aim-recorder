@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -231,7 +232,13 @@ private fun AimRecorderAppShell(
         }
     }
 
-    LaunchedEffect(refreshTick, telemetry.status, telemetry.lastCompletedSummary, telemetry.isAccessibilityServiceConnected) {
+    LaunchedEffect(
+        refreshTick,
+        telemetry.status,
+        telemetry.isMasteringAudio,
+        telemetry.lastCompletedSummary,
+        telemetry.isAccessibilityServiceConnected
+    ) {
         readiness = inspectHandsetReadiness(context, telemetry.isAccessibilityServiceConnected)
         recordings = RecordingStorageManager(File(readiness.storagePathLabel)).listRecordings(limit = 100)
     }
@@ -388,18 +395,20 @@ private fun AimRecorderAppShell(
                             )
                         }
                         AimMonospacePill(
-                            text = when (telemetry.status) {
-                                CaptureStatus.IDLE -> "v1.1.0"
-                                CaptureStatus.PRE_ROLL_ARMED -> "PRE-ROLL"
-                                CaptureStatus.RECORDING, CaptureStatus.PAUSED -> telemetry.status.name
+                            text = when {
+                                telemetry.isMasteringAudio -> "MASTERING"
+                                telemetry.status == CaptureStatus.IDLE -> "v1.1.0"
+                                telemetry.status == CaptureStatus.PRE_ROLL_ARMED -> "PRE-ROLL"
+                                else -> telemetry.status.name
                             },
-                            accentColor = when (telemetry.status) {
-                                CaptureStatus.IDLE -> tokens.accent
-                                CaptureStatus.PRE_ROLL_ARMED -> tokens.accentSecondary
-                                CaptureStatus.RECORDING, CaptureStatus.PAUSED -> tokens.statusError
+                            accentColor = when {
+                                telemetry.isMasteringAudio -> tokens.accentSecondary
+                                telemetry.status == CaptureStatus.IDLE -> tokens.accent
+                                telemetry.status == CaptureStatus.PRE_ROLL_ARMED -> tokens.accentSecondary
+                                else -> tokens.statusError
                             },
                             leadingDot = true,
-                            pulsing = isCaptureBusy || readiness.isAccessibilityLive
+                            pulsing = isCaptureBusy || telemetry.isMasteringAudio || readiness.isAccessibilityLive
                         )
                     }
                 },
@@ -452,11 +461,48 @@ private fun AimRecorderAppShell(
                     }
                 }
             ) { innerPadding ->
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
+                    if (telemetry.isMasteringAudio) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                        ) {
+                            AimGlassCard(highlighted = true) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.GraphicEq,
+                                        contentDescription = null,
+                                        tint = tokens.accentSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = telemetry.masteringStatusLabel
+                                            ?: "4-Stage Broadcast Mastering in progress...",
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontSize = 11.sp,
+                                        color = tokens.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) {
                     when (currentTab) {
                         RecorderTab.FEED -> RecordingsFeedScreen(
                             storagePath = readiness.storagePathLabel,
@@ -517,6 +563,7 @@ private fun AimRecorderAppShell(
                             appConfig = appConfig,
                             onConfigChanged = onConfigChanged
                         )
+                    }
                     }
                 }
             }
