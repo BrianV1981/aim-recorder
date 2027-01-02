@@ -115,4 +115,48 @@ class ReleaseReadinessContractTest {
         assertFalse("Must reject unsigned Wear APK", wearRegex.matches("aim-recorder-wear-v1.1.0-release-unsigned.apk"))
         assertFalse("Wear config must not match Phone APK", wearRegex.matches("aim-recorder-v1.1.1-release.apk"))
     }
+
+    @Test
+    fun releaseNotesTemplateAndWorkflowEnforceQuickInstallBlock() {
+        val root = resolveRepoRoot()
+        val templateFile = File(root, "distribution/RELEASE_NOTES_TEMPLATE.md")
+        assertTrue("Expected tracked release notes template at ${templateFile.absolutePath}", templateFile.isFile)
+        val template = templateFile.readText(StandardCharsets.UTF_8)
+
+        // 3-step Quick Install contract (#17)
+        assertTrue(template.contains("### Quick Install"))
+        assertTrue(template.contains("sha256sum -c SHA256SUMS.txt"))
+        assertTrue(template.contains("apksigner verify --print-certs {{PHONE_APK}}"))
+        assertTrue(template.contains("adb install -r {{PHONE_APK}}"))
+        assertTrue(template.contains("distribution/obtainium-aim-recorder.json"))
+        assertTrue(template.contains("distribution/obtainium-aim-recorder-wear.json"))
+        assertTrue(template.contains("docs/USER_GUIDE.md"))
+        assertTrue(
+            "Release notes template must embed the verbatim append-safe ADB accessibility command",
+            template.contains(AimCallListenerService.ADB_ENABLE_COMMAND)
+        )
+        assertTrue(template.contains("### Release Artifacts & Verification"))
+        assertTrue(template.contains("{{CERT_SHA256}}"))
+
+        // Placeholder substitution completeness check
+        val rendered = template
+            .replace("{{TAG}}", "v1.1.1")
+            .replace("{{CHANGELOG_SECTION}}", "### Highlights in `v1.1.1` (`versionCode=14`)\n- Hardened release notes\n\n")
+            .replace("{{PHONE_APK}}", "aim-recorder-v1.1.1-release.apk")
+            .replace("{{WEAR_APK}}", "aim-recorder-wear-v1.1.1-release.apk")
+            .replace(
+                "{{CERT_SHA256}}",
+                "E2:FD:68:2E:6F:B2:07:FD:6F:BF:DB:FA:DE:41:5F:6F:C1:CB:01:5B:72:86:F9:85:3D:DA:1E:7B:45:DA:7A:3A"
+            )
+        assertFalse("All template tokens must be substituted cleanly", rendered.contains("{{"))
+
+        // Workflow integration contract
+        val workflowFile = File(root, ".github/workflows/release.yml")
+        assertTrue(workflowFile.isFile)
+        val workflow = workflowFile.readText(StandardCharsets.UTF_8)
+        assertTrue(workflow.contains("distribution/RELEASE_NOTES_TEMPLATE.md"))
+        assertTrue(workflow.contains("### Quick Install"))
+        assertTrue(workflow.contains("--notes-file"))
+        assertTrue(workflow.contains("cert_sha256"))
+    }
 }

@@ -55,8 +55,18 @@ jobs:
               -keystore "$KEYSTORE_FILE" \
               -storepass "$AIM_KEYSTORE_PASSWORD" \
               -alias "$AIM_KEY_ALIAS" >/dev/null
+            CERT_SHA256="$(keytool -list -v \
+              -keystore "$KEYSTORE_FILE" \
+              -storepass "$AIM_KEYSTORE_PASSWORD" \
+              -alias "$AIM_KEY_ALIAS" \
+              | awk '/SHA256:|SHA-256:/{print $2; exit}')"
+            if [[ -z "$CERT_SHA256" ]]; then
+              echo "::error::[REC-004 FAIL-CLOSED] Could not extract SHA-256 certificate fingerprint from release keystore." >&2
+              exit 1
+            fi
             echo "signed=true" >> "$GITHUB_OUTPUT"
             echo "path=$KEYSTORE_FILE" >> "$GITHUB_OUTPUT"
+            echo "cert_sha256=$CERT_SHA256" >> "$GITHUB_OUTPUT"
           elif [[ "$IS_TAG" == "true" ]]; then
             echo "::error::[REC-004 FAIL-CLOSED] Tag release ${GITHUB_REF_NAME:-$GITHUB_REF} requires AIM_KEYSTORE_B64, AIM_KEYSTORE_PASSWORD, AIM_KEY_ALIAS, and AIM_KEY_PASSWORD repository secrets. Refusing to build or publish unsigned APKs." >&2
             exit 1
@@ -126,14 +136,80 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') && steps.keystore.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CERT_SHA256: ${{ steps.keystore.outputs.cert_sha256 }}
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
-          NOTES="A.I.M. Recorder ${TAG} — Sovereign, zero-paywall, zero-Play-Services Android Call, VoIP, Field Voice Memo & Wear OS Recorder.\n\n- Phone APK: \`com.aim.recorder\`\n- Wear OS Companion APK: \`com.aim.recorder.wear\`\n- Verify downloads against \`SHA256SUMS.txt\`."
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          QUICK_FILE="$RUNNER_TEMP/release-quick-install.md"
+
+          python3 - "$TAG" "$CERT_SHA256" "$NOTES_FILE" "$QUICK_FILE" <<'PY'
+          import glob
+          import os
+          import re
+          import sys
+
+          tag, cert_sha256, notes_path, quick_path = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+          apks = sorted(os.path.basename(p) for p in glob.glob("release-dist/*.apk"))
+          phone_apk = next(
+              (a for a in apks if not a.startswith("aim-recorder-wear-")),
+              f"aim-recorder-{tag}-release.apk",
+          )
+          wear_apk = next(
+              (a for a in apks if a.startswith("aim-recorder-wear-")),
+              f"aim-recorder-wear-{tag}-release.apk",
+          )
+
+          version_code = None
+          with open("app/build.gradle.kts", encoding="utf-8") as fh:
+              match = re.search(r"versionCode\s*=\s*(\d+)", fh.read())
+              if match:
+                  version_code = match.group(1)
+
+          changelog_section = ""
+          if version_code:
+              changelog_file = f"fastlane/metadata/android/en-US/changelogs/{version_code}.txt"
+              if os.path.isfile(changelog_file):
+                  with open(changelog_file, encoding="utf-8") as fh:
+                      body = fh.read().strip()
+                  if body:
+                      changelog_section = (
+                          f"### Highlights in `{tag}` (`versionCode={version_code}`)\n{body}\n\n"
+                      )
+
+          with open("distribution/RELEASE_NOTES_TEMPLATE.md", encoding="utf-8") as fh:
+              template = fh.read()
+
+          rendered = (
+              template.replace("{{TAG}}", tag)
+              .replace("{{CHANGELOG_SECTION}}", changelog_section)
+              .replace("{{PHONE_APK}}", phone_apk)
+              .replace("{{WEAR_APK}}", wear_apk)
+              .replace("{{CERT_SHA256}}", cert_sha256)
+          )
+
+          with open(notes_path, "w", encoding="utf-8") as fh:
+              fh.write(rendered)
+
+          quick_idx = rendered.index("### Quick Install")
+          with open(quick_path, "w", encoding="utf-8") as fh:
+              fh.write(rendered[quick_idx:])
+          PY
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-dist/* --clobber
+            EXISTING_BODY="$(gh release view "$TAG" --json body -q .body || true)"
+            if [[ "$EXISTING_BODY" != *"### Quick Install"* ]]; then
+              COMBINED_FILE="$RUNNER_TEMP/release-notes-combined.md"
+              if [[ -n "${EXISTING_BODY//[[:space:]]/}" ]]; then
+                printf '%s\n\n%s\n' "$EXISTING_BODY" "$(cat "$QUICK_FILE")" > "$COMBINED_FILE"
+              else
+                cp "$NOTES_FILE" "$COMBINED_FILE"
+              fi
+              gh release edit "$TAG" --notes-file "$COMBINED_FILE"
+            fi
           else
             gh release create "$TAG" release-dist/* \
               --title "A.I.M. Recorder ${TAG}" \
-              --notes "$(printf '%b' "$NOTES")"
+              --notes-file "$NOTES_FILE"
           fi
